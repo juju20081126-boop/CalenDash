@@ -1,0 +1,39 @@
+import { motion } from "framer-motion";
+import { IoHome, IoList, IoMail, IoCalendar, IoBook, IoCheckbox } from "react-icons/io5";
+
+const LINKS = [
+  { id: "overview", label: "Overview", icon: <IoHome /> },
+  { id: "tasks", label: "Tasks & Deadlines", icon: <IoList /> },
+  { id: "gmail", label: "From Gmail", icon: <IoMail /> },
+  { id: "calendar", label: "Calendar", icon: <IoCalendar /> },
+  { id: "classes", label: "Classes", icon: <IoBook /> },
+  { id: "todos", label: "Todos", icon: <IoCheckbox /> },
+];
+
+const springTap = { type: "spring", stiffness: 400, damping: 17 };
+
+export default function ShortcutBar({ active, onNavigate }) {
+  return (
+    <div className="shortcut-bar">
+      {LINKS.map((link) => (
+        <motion.button
+          key={link.id}
+          whileTap={{ scale: 0.94 }}
+          transition={springTap}
+          className={`sc-btn ${active === link.id ? "active" : ""}`}
+          onClick={() => onNavigate(link.id)}
+        >
+          {link.icon}
+          {link.label}
+        </motion.button>
+      ))}
+      <div className="sc-sep" />
+      <a className="sc-btn gmail-btn" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noreferrer">
+        <svg width="14" height="14" viewBox="0 0 24 24"><path d="M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6z" fill="#fff"/><path d="M2 6l10 7 10-7" stroke="#EA4335" strokeWidth="2" fill="none"/></svg>
+        Gmail Inbox
+      </a>
+      <a className="sc-btn" href="https://kcis.managebac.com/student/tasks_and_deadlines" target="_blank" rel="noreferrer">↗ ManageBac Tasks</a>
+      <a className="sc-btn" href="https://kcis.managebac.com/student/calendar" target="_blank" rel="noreferrer">↗ ManageBac Calendar</a>
+    </div>
+  );
+}

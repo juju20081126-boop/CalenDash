@@ -1,0 +1,171 @@
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import tasksData from "../data/tasks.json";
+import eventsData from "../data/events.json";
+import classesData from "../data/classes.json";
+import gmailData from "../data/gmail.json";
+
+const STORAGE_KEY = "calendash-data";
+
+function generateAutoTodos() {
+  const result = [];
+  for (const t of tasksData.tasks) {
+    const datePart = t.due.split("T")[0];
+    result.push({ id: `auto-task-${t.id}`, date: datePart, text: `[Task] ${t.title}`, done: false });
+  }
+  for (const [dateStr, items] of Object.entries(eventsData)) {
+    items.forEach((ev, i) => {
+      result.push({ id: `auto-event-${dateStr}-${i}`, date: dateStr, text: `[Event] ${ev.title}`, done: false });
+    });
+  }
+  return result;
+}
+
+const SEED = {
+  tasks: tasksData.tasks,
+  events: eventsData,
+  classes: classesData,
+  gmail: gmailData,
+  todos: generateAutoTodos(),
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...SEED, ...parsed, todos: parsed.todos || [] };
+    }
+  } catch { /* ignore */ }
+  return { ...SEED };
+}
+
+function save(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+const DataContext = createContext(null);
+
+export function DataProvider({ children }) {
+  const [data, setData] = useState(load);
+
+  useEffect(() => { save(data); }, [data]);
+
+  const update = useCallback((fn) => {
+    setData((prev) => {
+      const next = fn(prev);
+      return next;
+    });
+  }, []);
+
+  const addTask = useCallback((task) => {
+    update((d) => ({
+      ...d,
+      tasks: [{ id: Date.now(), ...task, overdue: false, soon: true }, ...d.tasks],
+    }));
+  }, [update]);
+
+  const updateTask = useCallback((id, patch) => {
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+  }, [update]);
+
+  const deleteTask = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      tasks: d.tasks.filter((t) => t.id !== id),
+    }));
+  }, [update]);
+
+  const addEvent = useCallback((dateStr, event) => {
+    update((d) => {
+      const existing = d.events[dateStr] || [];
+      return {
+        ...d,
+        events: { ...d.events, [dateStr]: [...existing, { title: event.title, time: event.time, color: event.color || "#007aff" }] },
+      };
+    });
+  }, [update]);
+
+  const deleteEvent = useCallback((dateStr, index) => {
+    update((d) => {
+      const list = (d.events[dateStr] || []).filter((_, i) => i !== index);
+      const next = { ...d.events };
+      if (list.length === 0) delete next[dateStr];
+      else next[dateStr] = list;
+      return { ...d, events: next };
+    });
+  }, [update]);
+
+  const addTodo = useCallback((date, text) => {
+    update((d) => ({
+      ...d,
+      todos: [{ id: crypto.randomUUID(), date, text, done: false }, ...(d.todos || [])],
+    }));
+  }, [update]);
+
+  const toggleTodo = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      todos: (d.todos || []).map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    }));
+  }, [update]);
+
+  const deleteTodo = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      todos: (d.todos || []).filter((t) => t.id !== id),
+    }));
+  }, [update]);
+
+  const reorderTodos = useCallback((fromIdx, toIdx) => {
+    update((d) => {
+      const list = [...(d.todos || [])];
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...d, todos: list };
+    });
+  }, [update]);
+
+  const exportData = useCallback(() => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `calendash-backup-${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [data]);
+
+  const importData = useCallback((json) => {
+    try {
+      const parsed = JSON.parse(json);
+      setData(parsed);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const resetData = useCallback(() => {
+    setData({ ...SEED });
+  }, []);
+
+  const value = {
+    ...data,
+    addTask, updateTask, deleteTask,
+    addEvent, deleteEvent,
+    addTodo, toggleTodo, deleteTodo,
+    reorderTodos, exportData, importData,
+    resetData,
+  };
+
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData() {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error("useData must be used inside DataProvider");
+  return ctx;
+}
