@@ -2,12 +2,12 @@ import { motion } from "framer-motion";
 import { IoHome, IoList, IoMail, IoCalendar, IoBook, IoCheckbox } from "react-icons/io5";
 
 const LINKS = [
-  { id: "overview", label: "Overview", icon: <IoHome /> },
-  { id: "tasks", label: "Tasks & Deadlines", icon: <IoList /> },
-  { id: "gmail", label: "From Gmail", icon: <IoMail /> },
-  { id: "calendar", label: "Calendar", icon: <IoCalendar /> },
-  { id: "classes", label: "Classes", icon: <IoBook /> },
-  { id: "todos", label: "Todos", icon: <IoCheckbox /> },
+  { id: "overview", label: "Overview", icon: <IoHome />, key: "1" },
+  { id: "tasks", label: "Tasks", icon: <IoList />, key: "2" },
+  { id: "gmail", label: "Gmail", icon: <IoMail />, key: "3" },
+  { id: "calendar", label: "Calendar", icon: <IoCalendar />, key: "4" },
+  { id: "classes", label: "Classes", icon: <IoBook />, key: "5" },
+  { id: "todos", label: "Todos", icon: <IoCheckbox />, key: "6" },
 ];
 
 const springTap = { type: "spring", stiffness: 400, damping: 17 };
@@ -25,6 +25,7 @@ export default function ShortcutBar({ active, onNavigate }) {
         >
           {link.icon}
           {link.label}
+          <kbd className="sc-kbd">{link.key}</kbd>
         </motion.button>
       ))}
       <div className="sc-sep" />

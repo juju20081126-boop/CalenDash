@@ -1,11 +1,11 @@
 import { motion } from "framer-motion";
 import { format } from "date-fns";
+import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import {
   IoCalendar, IoPencil, IoMail, IoAlbums, IoChevronForward, IoCheckbox,
 } from "react-icons/io5";
 import Hero from "./Hero.jsx";
 import StatsRow from "./StatsRow.jsx";
-import GlassSurface from "./GlassSurface.jsx";
 import { useData } from "../store/dataStore.jsx";
 
 const springCard = (i) => ({
@@ -24,23 +24,31 @@ function SectionCard({ icon, title, desc, badge, onClick, accent, children }) {
       onClick={onClick}
       style={{ "--accent": accent }}
     >
-      <GlassSurface blur={8} displacement={25} cornerRadius={12} padding="18px" contentStyle={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-        <div className="home-card-head">
-          <motion.span
-            className="home-card-icon"
-            style={{ background: `${accent}18`, color: accent }}
-            animate={{ scale: [1, 1.05, 1] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-          >
-            {icon}
-          </motion.span>
-          <span className="home-card-title">{title}</span>
-          {badge != null && <span className="home-card-badge">{badge}</span>}
-          <IoChevronForward className="home-card-arrow" />
+      <LiquidGlassLayer
+        displacementScale={45}
+        blurAmount={0.12}
+        saturation={130}
+        aberrationIntensity={2}
+        cornerRadius={14}
+      >
+        <div className="home-card-glass-content">
+          <div className="home-card-head">
+            <motion.span
+              className="home-card-icon"
+              style={{ background: `${accent}18`, color: accent }}
+              animate={{ scale: [1, 1.05, 1] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+            >
+              {icon}
+            </motion.span>
+            <span className="home-card-title">{title}</span>
+            {badge != null && <span className="home-card-badge">{badge}</span>}
+            <IoChevronForward className="home-card-arrow" />
+          </div>
+          {children && <div className="home-card-body">{children}</div>}
+          <div className="home-card-desc">{desc}</div>
         </div>
-        {children && <div className="home-card-body">{children}</div>}
-        <div className="home-card-desc">{desc}</div>
-      </GlassSurface>
+      </LiquidGlassLayer>
     </motion.button>
   );
 }
@@ -63,7 +71,7 @@ export default function HomePage({ onNavigate }) {
   return (
     <div className="home-page">
       <Hero />
-      <StatsRow />
+      <StatsRow onNavigate={onNavigate} />
 
       <div className="home-grid">
         <SectionCard

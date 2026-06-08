@@ -63,8 +63,8 @@ export default function GmailSection() {
             </div>
           </motion.div>
         ))}
-        {filtered.length === 0 && search.trim() && (
-          <p className="empty-state">No emails match your search</p>
+        {filtered.length === 0 && (
+          <p className="empty-state">{search.trim() ? "No emails match your search" : "No emails yet"}</p>
         )}
       </div>
     </motion.section>

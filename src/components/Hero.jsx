@@ -35,7 +35,17 @@ export default function Hero() {
         <div className="hero-orb hero-orb-3" />
       </div>
       <div className="hero-label">Daily Academic Planner</div>
-      <div className="hero-name">Good day, Justin</div>
+      <div className="hero-name">
+        {"Good day, Justin".split(" ").map((word, i) => (
+          <motion.span
+            key={i}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut", delay: 0.2 + i * 0.1 }}
+            style={{ display: "inline-block" }}
+          >{word}{i < 2 ? "\u00A0" : ""}</motion.span>
+        ))}
+      </div>
       <div className="hero-date">{dateStr} &nbsp;·&nbsp; {timeStr}</div>
       <div className="hero-prog-row">
         <div className="hero-prog">

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { startOfDay, format } from "date-fns";
 import { IoAdd, IoSearch, IoChevronUp, IoChevronDown } from "react-icons/io5";
@@ -9,6 +9,7 @@ const FILTERS = [
   { key: "all", label: "All" },
   { key: "today", label: "Today" },
   { key: "week", label: "This Week" },
+  { key: "done", label: "Done" },
 ];
 
 const SORTS = [
@@ -17,18 +18,18 @@ const SORTS = [
   { key: "alpha", label: "A-Z" },
 ];
 
-export default function TodosSection() {
+export default function TodosSection({ defaultFilter }) {
   const { todos, addTodo, toggleTodo, deleteTodo, reorderTodos } = useData();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(defaultFilter || "all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("date-asc");
   const [newText, setNewText] = useState("");
-
-  const now = startOfDay(new Date());
-  const weekEnd = new Date(now);
-  weekEnd.setDate(weekEnd.getDate() + 7);
+  useEffect(() => { setFilter(defaultFilter || "all"); }, [defaultFilter]);
 
   const filtered = useMemo(() => {
+    const now = startOfDay(new Date());
+    const weekEnd = new Date(now);
+    weekEnd.setDate(weekEnd.getDate() + 7);
     let list = todos || [];
     switch (filter) {
       case "today":
@@ -42,6 +43,9 @@ export default function TodosSection() {
           const d = new Date(t.date + "T00:00:00");
           return d >= now && d <= weekEnd;
         });
+        break;
+      case "done":
+        list = list.filter((t) => t.done);
         break;
     }
     if (search.trim()) {
@@ -63,7 +67,7 @@ export default function TodosSection() {
     e.preventDefault();
     const text = newText.trim();
     if (!text) return;
-    const dateKey = format(now, "yyyy-MM-dd");
+    const dateKey = format(new Date(), "yyyy-MM-dd");
     addTodo(dateKey, text);
     setNewText("");
   };

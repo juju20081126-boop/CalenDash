@@ -1,13 +1,7 @@
 import { format, addDays, startOfDay, parseISO } from "date-fns";
 import { stripMarkdown } from "./stripMarkdown.js";
-import keyConfig from "../data/api-key.json";
 
 const API_KEY_STORAGE = "calendash-openai-key";
-
-// Seed localStorage from bundled config on first load
-if (keyConfig?.key && !localStorage.getItem(API_KEY_STORAGE)) {
-  localStorage.setItem(API_KEY_STORAGE, keyConfig.key);
-}
 
 export function getApiKey() {
   return localStorage.getItem(API_KEY_STORAGE) || "";

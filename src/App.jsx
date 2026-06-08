@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useTheme } from "./hooks/useTheme.js";
 import { DataProvider, useData } from "./store/dataStore.jsx";
@@ -8,6 +8,8 @@ import HomePage from "./components/HomePage.jsx";
 import DetailPage from "./components/DetailPage.jsx";
 import Footer from "./components/Footer.jsx";
 import ChatBot from "./components/ChatBot.jsx";
+import FocusMode from "./components/FocusMode.jsx";
+import QuickAdd from "./components/QuickAdd.jsx";
 import "./App.css";
 
 const pageTween = {
@@ -24,6 +26,30 @@ const NAV_KEYS = {
 };
 
 const NOTIF_CHECKED_KEY = "calendash-notif-checked";
+
+const SHORTCUTS = [
+  { group: "Navigation",
+    items: [
+      { key: "1–6", desc: "Jump to section" },
+      { key: "B", desc: "Back to home" },
+      { key: "Esc", desc: "Close overlay / go back" },
+    ]
+  },
+  { group: "Actions",
+    items: [
+      { key: "N", desc: "New task (Quick Add)" },
+      { key: "F", desc: "Focus Mode" },
+      { key: "T", desc: "Scroll to today's tasks" },
+    ]
+  },
+  { group: "Tools",
+    items: [
+      { key: "/", desc: "Focus search bar" },
+      { key: "D", desc: "Toggle dark mode" },
+      { key: "?", desc: "Toggle this panel" },
+    ]
+  },
+];
 
 function ReminderCheck() {
   const data = useData();
@@ -47,29 +73,67 @@ function ReminderCheck() {
         body: soon.map((t) => `${t.title} (${t.class?.split(" (")[0] || ""})`).join("\n"),
       });
     }
-  }, []);
+  }, [data]);
   return null;
 }
 
 export default function App() {
   const [view, setView] = useState("home");
+  const [viewFilter, setViewFilter] = useState(null);
   const { dark, toggle: toggleTheme } = useTheme();
   const [activeSection, setActiveSection] = useState("overview");
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showFocus, setShowFocus] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const tasksRef = useRef(null);
 
   useEffect(() => {
     function handleKey(e) {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-      if (e.key === "Escape" && view !== "home") {
-        setView("home");
-        return;
-      }
+      const tag = e.target.tagName;
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable;
+
+      if (e.metaKey || e.ctrlKey) return;
       if (e.key === "?") {
         setShowShortcuts((s) => !s);
         return;
       }
+      if (e.key === "Escape") {
+        if (showFocus) { setShowFocus(false); return; }
+        if (showQuickAdd) { setShowQuickAdd(false); return; }
+        if (showShortcuts) { setShowShortcuts(false); return; }
+        if (view !== "home") { setView("home"); setViewFilter(null); return; }
+      }
+      if (inInput) return;
+
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        setShowQuickAdd((s) => !s);
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        setShowFocus((s) => !s);
+        return;
+      }
+      if (e.key === "d" || e.key === "D") {
+        toggleTheme();
+        return;
+      }
+      if (e.key === "b" || e.key === "B") {
+        if (view !== "home") { setView("home"); setViewFilter(null); return; }
+      }
+      if (e.key === "t" || e.key === "T") {
+        setView("home");
+        setViewFilter(null);
+        setActiveSection("tasks");
+        return;
+      }
+      if (e.key === "/") {
+        const search = document.querySelector(".search-input");
+        if (search) { search.focus(); return; }
+      }
       if (NAV_KEYS[e.key]) {
         const target = NAV_KEYS[e.key];
+        setViewFilter(null);
         if (target === "overview") {
           setView("home");
         } else {
@@ -79,18 +143,21 @@ export default function App() {
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [view]);
+  }, [view, showFocus, showQuickAdd, showShortcuts, toggleTheme]);
 
-  const handleNavigate = useCallback((target) => {
+  const handleNavigate = useCallback((target, filter) => {
     if (target === "overview") {
       setView("home");
+      setViewFilter(null);
       return;
     }
     setView(target);
+    setViewFilter(filter || null);
   }, []);
 
   const handleBack = useCallback(() => {
     setView("home");
+    setViewFilter(null);
   }, []);
 
   return (
@@ -131,7 +198,7 @@ export default function App() {
                 exit={{ opacity: 0, x: 60 }}
                 transition={pageTween}
               >
-                <DetailPage view={view} onBack={handleBack} />
+                <DetailPage view={view} viewFilter={viewFilter} onBack={handleBack} />
                 <Footer />
               </motion.div>
             )}
@@ -139,6 +206,11 @@ export default function App() {
         </div>
       </main>
       <ChatBot />
+
+      <AnimatePresence>
+        {showFocus && <FocusMode onClose={() => setShowFocus(false)} />}
+        {showQuickAdd && <QuickAdd onClose={() => setShowQuickAdd(false)} />}
+      </AnimatePresence>
 
       {showShortcuts && (
         <motion.div
@@ -153,17 +225,17 @@ export default function App() {
             className="shortcuts-panel"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>Keyboard Shortcuts</h2>
-            <div className="shortcuts-list">
-              <span><kbd>1</kbd> Overview</span>
-              <span><kbd>2</kbd> Tasks</span>
-              <span><kbd>3</kbd> Gmail</span>
-              <span><kbd>4</kbd> Calendar</span>
-              <span><kbd>5</kbd> Classes</span>
-              <span><kbd>6</kbd> Todos</span>
-              <span><kbd>Esc</kbd> Back to home</span>
-              <span><kbd>?</kbd> Toggle this panel</span>
-            </div>
+            <h2>⌨️ Keyboard Shortcuts</h2>
+            {SHORTCUTS.map((group) => (
+              <div key={group.group} className="shortcuts-group">
+                <div className="shortcuts-group-title">{group.group}</div>
+                <div className="shortcuts-list">
+                  {group.items.map((item) => (
+                    <span key={item.key}><kbd>{item.key}</kbd> {item.desc}</span>
+                  ))}
+                </div>
+              </div>
+            ))}
           </motion.div>
         </motion.div>
       )}

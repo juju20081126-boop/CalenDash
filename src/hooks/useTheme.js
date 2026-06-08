@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 export function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -14,7 +14,7 @@ export function useTheme() {
     localStorage.setItem("theme", dark ? "dark" : "light");
   }, [dark]);
 
-  const toggle = () => setDark((d) => !d);
+  const toggle = useCallback(() => setDark((d) => !d), []);
 
   return { dark, toggle };
 }

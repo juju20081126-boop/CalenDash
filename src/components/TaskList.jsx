@@ -1,7 +1,7 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { startOfDay } from "date-fns";
-import { IoChevronForward, IoSearch } from "react-icons/io5";
+import { IoChevronForward, IoSearch, IoList, IoGrid } from "react-icons/io5";
 import { useData } from "../store/dataStore.jsx";
 import { IoAlertCircle, IoTime, IoCheckmarkCircle, IoEllipse } from "react-icons/io5";
 
@@ -11,6 +11,7 @@ const FILTERS = [
   { key: "week", label: "This Week" },
   { key: "overdue", label: "Overdue" },
   { key: "soon", label: "Due Soon" },
+  { key: "completed", label: "Completed" },
 ];
 
 const SORTS = [
@@ -40,15 +41,90 @@ const filterSpring = {
   type: "spring", stiffness: 400, damping: 30,
 };
 
-const now = startOfDay(new Date());
+const BOARD_COLS = [
+  { key: "Pending", label: "Pending", icon: <IoTime />, cls: "col-pending" },
+  { key: "Submitted", label: "Submitted", icon: <IoCheckmarkCircle />, cls: "col-submitted" },
+  { key: "Not Assessed Yet", label: "Not Assessed", icon: <IoEllipse />, cls: "col-na" },
+];
 
-export default function TaskList() {
+function BoardView({ filtered, STATUS_META }) {
+  const grouped = useMemo(() => {
+    const map = { Pending: [], Submitted: [], "Not Assessed Yet": [] };
+    filtered.forEach((t) => {
+      const key = t.status === "Submitted" ? "Submitted" : t.status === "Not Assessed Yet" ? "Not Assessed Yet" : "Pending";
+      if (map[key]) map[key].push(t);
+    });
+    return map;
+  }, [filtered]);
+
+  return (
+    <div className="board-grid">
+      {BOARD_COLS.map((col) => {
+        const items = grouped[col.key] || [];
+        return (
+          <motion.div
+            key={col.key}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`board-col ${col.cls}`}
+          >
+            <div className="board-col-header">
+              {col.icon}
+              <span>{col.label}</span>
+              <span className="board-col-count">{items.length}</span>
+            </div>
+            <div className="board-col-body">
+              <AnimatePresence mode="popLayout">
+                {items.map((task) => {
+                  const meta = STATUS_META[task.status] || STATUS_META.Pending;
+                  return (
+                    <motion.div
+                      key={task.id}
+                      layout
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      whileHover={{ y: -2 }}
+                      className="board-card"
+                    >
+                      <div className="board-card-accent" style={{ background: task.classColor }} />
+                      <div className="board-card-body">
+                        <div className="board-card-title">{task.title}</div>
+                        <div className="board-card-class" style={{ color: task.classColor }}>{task.class}</div>
+                        <div className="board-card-foot">
+                          <span className="board-card-due">
+                            {new Date(task.due).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </span>
+                          <span className={`task-status ${meta.cls}`}>
+                            {meta.icon}
+                          </span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+              {items.length === 0 && (
+                <div className="board-empty">No tasks</div>
+              )}
+            </div>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function TaskList({ defaultFilter }) {
   const { tasks } = useData();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(defaultFilter || "all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("due-asc");
+  const [boardView, setBoardView] = useState(false);
+  useEffect(() => { setFilter(defaultFilter || "all"); }, [defaultFilter]);
 
   const filtered = useMemo(() => {
+    const now = startOfDay(new Date());
     let list = tasks;
     switch (filter) {
       case "today":
@@ -68,6 +144,13 @@ export default function TaskList() {
       }
       case "overdue":
         list = list.filter((t) => t.overdue);
+        break;
+      case "completed":
+        list = list.filter((t) => {
+          if (!t.status) return false;
+          const s = t.status.toLowerCase();
+          return !s.startsWith("not") && (s.includes("submitted") || s === "assessed" || s === "done" || s === "complete");
+        });
         break;
       case "soon":
         list = list.filter((t) => t.soon);
@@ -91,7 +174,7 @@ export default function TaskList() {
       }
     });
     return list;
-  }, [filter, search, sort]);
+  }, [filter, search, sort, tasks]);
 
   return (
     <motion.section
@@ -109,6 +192,14 @@ export default function TaskList() {
         <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value)}>
           {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
+        <motion.button
+          whileTap={{ scale: 0.88 }}
+          className="board-toggle-btn"
+          onClick={() => setBoardView((b) => !b)}
+          title={boardView ? "List view" : "Board view"}
+        >
+          {boardView ? <IoList /> : <IoGrid />}
+        </motion.button>
       </div>
       <div className="filter-bar">
         <LayoutGroup>
@@ -134,68 +225,72 @@ export default function TaskList() {
           ))}
         </LayoutGroup>
       </div>
-      <div className="task-list">
-        <AnimatePresence mode="popLayout">
-          {filtered.map((task, i) => {
-            const meta = STATUS_META[task.status] || STATUS_META.Pending;
-            return (
-              <motion.div
-                key={task.id}
-                layout
-                {...cardEntrance(i)}
-                exit={{ opacity: 0, x: 40, scale: 0.95, transition: { duration: 0.12 } }}
-                whileHover={{ y: -3 }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className={`task-card ${task.overdue ? "overdue" : ""} ${task.soon ? "soon" : ""}`}
-              >
+      {boardView ? (
+        <BoardView filtered={filtered} STATUS_META={STATUS_META} />
+      ) : (
+        <div className="task-list">
+          <AnimatePresence mode="popLayout">
+            {filtered.map((task, i) => {
+              const meta = STATUS_META[task.status] || STATUS_META.Pending;
+              return (
                 <motion.div
-                  className="task-accent"
-                  initial={{ height: 0 }}
-                  animate={{ height: "100%" }}
-                  transition={{ ...accentSpring, delay: i * 0.03 + 0.05 }}
-                  style={{ background: task.classColor }}
-                />
-                <div className="task-body">
-                  <div className="task-title">{task.title}</div>
-                  <div className="task-meta">
-                    <span className="task-class" style={{ color: task.classColor }}>{task.class}</span>
-                    <span className="task-type">{task.subtype}</span>
-                  </div>
-                  <div className="task-foot">
-                    <span className="task-due">
-                      {new Date(task.due).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                    <motion.span
-                      className={`task-status ${meta.cls}`}
-                      animate={{ scale: [1, 1.15, 1] }}
-                      transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                      {meta.icon} {task.status}
-                    </motion.span>
-                  </div>
-                </div>
-                <motion.div
-                  className="task-arrow"
-                  initial={{ opacity: 0, x: -4 }}
-                  whileHover={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.15 }}
+                  key={task.id}
+                  layout
+                  {...cardEntrance(i)}
+                  exit={{ opacity: 0, x: 40, scale: 0.95, transition: { duration: 0.12 } }}
+                  whileHover={{ y: -3 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                  className={`task-card ${task.overdue ? "overdue" : ""} ${task.soon ? "soon" : ""}`}
                 >
-                  <IoChevronForward />
+                  <motion.div
+                    className="task-accent"
+                    initial={{ height: 0 }}
+                    animate={{ height: "100%" }}
+                    transition={{ ...accentSpring, delay: i * 0.03 + 0.05 }}
+                    style={{ background: task.classColor }}
+                  />
+                  <div className="task-body">
+                    <div className="task-title">{task.title}</div>
+                    <div className="task-meta">
+                      <span className="task-class" style={{ color: task.classColor }}>{task.class}</span>
+                      <span className="task-type">{task.subtype}</span>
+                    </div>
+                    <div className="task-foot">
+                      <span className="task-due">
+                        {new Date(task.due).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      </span>
+                      <motion.span
+                        className={`task-status ${meta.cls}`}
+                        animate={{ scale: [1, 1.15, 1] }}
+                        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                      >
+                        {meta.icon} {task.status}
+                      </motion.span>
+                    </div>
+                  </div>
+                  <motion.div
+                    className="task-arrow"
+                    initial={{ opacity: 0, x: -4 }}
+                    whileHover={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.15 }}
+                  >
+                    <IoChevronForward />
+                  </motion.div>
                 </motion.div>
-              </motion.div>
-            );
-          })}
-        </AnimatePresence>
-        {filtered.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="empty-state"
-          >
-            No tasks in this filter
-          </motion.div>
-        )}
-      </div>
+              );
+            })}
+          </AnimatePresence>
+          {filtered.length === 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="empty-state"
+            >
+              No tasks in this filter
+            </motion.div>
+          )}
+        </div>
+      )}
     </motion.section>
   );
 }

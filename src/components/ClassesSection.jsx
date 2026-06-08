@@ -48,8 +48,8 @@ export default function ClassesSection() {
             {c.name}
           </motion.a>
         ))}
-        {filtered.length === 0 && search.trim() && (
-          <p className="empty-state">No classes match your search</p>
+        {filtered.length === 0 && (
+          <p className="empty-state">{search.trim() ? "No classes match your search" : "No classes yet"}</p>
         )}
       </div>
     </motion.section>

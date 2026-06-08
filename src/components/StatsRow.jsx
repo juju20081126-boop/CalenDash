@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { IoPencil, IoAlbums, IoCheckmarkCircle, IoAlertCircle, IoCalendar, IoCheckbox } from "react-icons/io5";
 import AnimatedCounter from "./AnimatedCounter.jsx";
-import GlassSurface from "./GlassSurface.jsx";
+import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import { useData } from "../store/dataStore.jsx";
 
 const springIn = (i) => ({
@@ -10,7 +10,7 @@ const springIn = (i) => ({
   transition: { duration: 0.18, ease: "easeOut", delay: 0.06 + i * 0.05 },
 });
 
-export default function StatsRow() {
+export default function StatsRow({ onNavigate }) {
   const { tasks, classes, events, todos } = useData();
   const openTasks = tasks.length;
   const enrolledClasses = classes.length;
@@ -30,20 +30,35 @@ export default function StatsRow() {
   const todoDone = (todos || []).filter((t) => t.done).length;
 
   const CARD = [
-    { icon: <IoPencil />, label: "Open Tasks",       value: openTasks,      suffix: "", color: "#007aff" },
-    { icon: <IoAlertCircle />, label: "Overdue",      value: overdueCount,  suffix: "", color: "#ff3b30" },
-    { icon: <IoCheckmarkCircle />, label: "Completed", value: doneTasks,    suffix: `/${openTasks}`, color: "#34c759" },
-    { icon: <IoCheckbox />, label: "Todos Done",     value: todoDone,      suffix: `/${todoTotal}`, color: "#5856d6" },
-    { icon: <IoCalendar />, label: "Events/Mo",      value: eventCount,    suffix: "", color: "#ff9500" },
-    { icon: <IoAlbums />, label: "Classes",          value: enrolledClasses, suffix: "", color: "#af52de" },
+    { icon: <IoPencil />, label: "Open Tasks",       value: openTasks,      suffix: "", color: "#007aff",  nav: "tasks",    filter: "all" },
+    { icon: <IoAlertCircle />, label: "Overdue",      value: overdueCount,  suffix: "", color: "#ff3b30", nav: "tasks",    filter: "overdue" },
+    { icon: <IoCheckmarkCircle />, label: "Completed", value: doneTasks,    suffix: `/${openTasks}`, color: "#34c759", nav: "tasks",    filter: "completed" },
+    { icon: <IoCheckbox />, label: "Todos Done",     value: todoDone,      suffix: `/${todoTotal}`, color: "#5856d6", nav: "todos",    filter: "done" },
+    { icon: <IoCalendar />, label: "Events/Mo",      value: eventCount,    suffix: "", color: "#ff9500", nav: "calendar" },
+    { icon: <IoAlbums />, label: "Classes",          value: enrolledClasses, suffix: "", color: "#af52de", nav: "classes" },
   ];
 
   return (
     <div className="stats-row">
       {CARD.map((c, i) => (
-        <motion.div key={c.label} {...springIn(i)} className="stat-card-glass">
-          <GlassSurface blur={8} displacement={20} cornerRadius={14} padding="18px">
-            <div className="stat-card-inner">
+        <motion.button
+          key={c.label}
+          {...springIn(i)}
+          className="stat-card-glass"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.96 }}
+          transition={{ type: "spring", stiffness: 400, damping: 17 }}
+          onClick={() => onNavigate?.(c.nav, c.filter)}
+          style={{ border: "none", cursor: "pointer", padding: 0, textAlign: "left", fontFamily: "inherit" }}
+        >
+          <LiquidGlassLayer
+            displacementScale={35}
+            blurAmount={0.10}
+            saturation={130}
+            aberrationIntensity={1.5}
+            cornerRadius={14}
+          >
+            <div className="stat-card-glass-content">
               <div className="stat-icon" style={{ background: `${c.color}20`, color: c.color }}>
                 {c.icon}
               </div>
@@ -64,8 +79,8 @@ export default function StatsRow() {
                 />
               </div>
             </div>
-          </GlassSurface>
-        </motion.div>
+          </LiquidGlassLayer>
+        </motion.button>
       ))}
     </div>
   );

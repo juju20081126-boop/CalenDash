@@ -9,7 +9,7 @@ const slideTween = {
 
 const cellTap = { type: "spring", stiffness: 400, damping: 17 };
 
-export default function CalendarGrid({ days, currentDate, direction, events, selectedDate, onSelect, viewMode }) {
+export default function CalendarGrid({ days, currentDate, direction, events, tasks, selectedDate, onSelect, viewMode }) {
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const key = viewMode === "week" ? format(days[0], "yyyy-MM-dd") : format(currentDate, "yyyy-MM");
 
@@ -36,6 +36,11 @@ export default function CalendarGrid({ days, currentDate, direction, events, sel
               const isToday = dateStr === todayStr;
               const isSel = selectedDate && dateStr === format(selectedDate, "yyyy-MM-dd");
               const dayEvents = events.filter((e) => format(e.date, "yyyy-MM-dd") === dateStr);
+              const dayTasks = (tasks || []).filter((t) => {
+                const d = new Date(t.due);
+                return format(d, "yyyy-MM-dd") === dateStr;
+              });
+              const totalItems = dayEvents.length + dayTasks.length;
               return (
                 <motion.button
                   key={dateStr}
@@ -47,9 +52,9 @@ export default function CalendarGrid({ days, currentDate, direction, events, sel
                   <span className={`cal-cell-num ${isToday ? "num-today" : ""}`}>
                     {format(day, "d")}
                   </span>
-                  {!isOther && dayEvents.length > 0 && (
+                  {!isOther && totalItems > 0 && (
                     <div className="cal-cell-dots">
-                      {dayEvents.slice(0, viewMode === "week" ? 8 : 4).map((ev, i) => (
+                      {dayEvents.slice(0, viewMode === "week" ? 6 : 3).map((ev, i) => (
                         <motion.span
                           key={i}
                           initial={{ scale: 0 }}
@@ -59,13 +64,31 @@ export default function CalendarGrid({ days, currentDate, direction, events, sel
                           style={{ background: ev.color }}
                         />
                       ))}
+                      {dayTasks.slice(0, viewMode === "week" ? 4 : 2).map((t) => (
+                        <motion.span
+                          key={t.id}
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                          className="cal-cell-dot task-dot"
+                          style={{ background: t.classColor }}
+                        />
+                      ))}
+                      {totalItems > (viewMode === "week" ? 10 : 5) && (
+                        <span className="cal-cell-more">+{totalItems - (viewMode === "week" ? 10 : 5)}</span>
+                      )}
                     </div>
                   )}
-                  {viewMode === "week" && !isOther && dayEvents.length > 0 && (
+                  {viewMode === "week" && !isOther && totalItems > 0 && (
                     <div className="cal-cell-ev-labels">
-                      {dayEvents.slice(0, 3).map((ev, i) => (
+                      {dayEvents.slice(0, 2).map((ev, i) => (
                         <span key={i} className="cal-cell-ev-label" style={{ color: ev.color }}>
                           {ev.title.slice(0, 20)}
+                        </span>
+                      ))}
+                      {dayTasks.slice(0, 1).map((t) => (
+                        <span key={t.id} className="cal-cell-ev-label task-label" style={{ color: t.classColor }}>
+                          {t.title.slice(0, 20)}
                         </span>
                       ))}
                     </div>

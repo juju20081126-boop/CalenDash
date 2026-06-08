@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { IoChevronBack } from "react-icons/io5";
 import CalendarHeader from "./CalendarHeader.jsx";
 import CalendarGrid from "./CalendarGrid.jsx";
@@ -8,6 +8,9 @@ import TaskList from "./TaskList.jsx";
 import GmailSection from "./GmailSection.jsx";
 import ClassesSection from "./ClassesSection.jsx";
 import TodosSection from "./TodosSection.jsx";
+import NotesSection from "./NotesSection.jsx";
+import DayView from "./DayView.jsx";
+import QuickAdd from "./QuickAdd.jsx";
 import { useCalendar } from "../hooks/useCalendar.js";
 import { useData } from "../store/dataStore.jsx";
 
@@ -32,18 +35,25 @@ const childItem = {
   show: { opacity: 1, y: 0, transition: { duration: 0.15, ease: "easeOut" } },
 };
 
-export default function DetailPage({ view, onBack }) {
-  const { events } = useData();
+export default function DetailPage({ view, viewFilter, onBack }) {
+  const { events, tasks } = useData();
   const calendar = useCalendar();
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [dayViewDate, setDayViewDate] = useState(null);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
 
   const eventList = useMemo(
     () =>
-      Object.entries(events).flatMap(([dateStr, items]) =>
-        items.map((item) => ({ ...item, date: new Date(dateStr) }))
+      Object.entries(events || {}).flatMap(([dateStr, items]) =>
+        (items || []).map((item) => ({ ...item, date: new Date(dateStr) }))
       ),
-    []
+    [events]
   );
+
+  const handleDaySelect = (day) => {
+    setSelectedDate(day);
+    setDayViewDate(day);
+  };
 
   return (
     <motion.div
@@ -81,32 +91,38 @@ export default function DetailPage({ view, onBack }) {
         animate="show"
       >
         {view === "calendar" && (
-          <motion.div key="cal" variants={childItem} className="calendar-section">
-            <div className="calendar-col">
-              <CalendarHeader
-                label={calendar.label}
-                onPrev={calendar.prev}
-                onNext={calendar.next}
-                onToday={calendar.goToday}
-                viewMode={calendar.viewMode}
-                onToggleView={calendar.toggleView}
-              />
-              <CalendarGrid
-                days={calendar.days}
-                currentDate={calendar.currentDate}
-                direction={calendar.direction}
-                events={eventList}
-                selectedDate={selectedDate}
-                onSelect={setSelectedDate}
-                viewMode={calendar.viewMode}
-              />
-            </div>
-            <TodoPanel selectedDate={selectedDate} events={eventList} />
-          </motion.div>
+          <>
+            <motion.div key="cal" variants={childItem} className="calendar-section">
+              <div className="calendar-col">
+                <CalendarHeader
+                  label={calendar.label}
+                  onPrev={calendar.prev}
+                  onNext={calendar.next}
+                  onToday={calendar.goToday}
+                  viewMode={calendar.viewMode}
+                  onToggleView={calendar.toggleView}
+                />
+                <CalendarGrid
+                  days={calendar.days}
+                  currentDate={calendar.currentDate}
+                  direction={calendar.direction}
+                  events={eventList}
+                  tasks={tasks}
+                  selectedDate={selectedDate}
+                  onSelect={handleDaySelect}
+                  viewMode={calendar.viewMode}
+                />
+              </div>
+              <TodoPanel selectedDate={selectedDate} events={eventList} />
+            </motion.div>
+            <motion.div key="notes" variants={childItem}>
+              <NotesSection />
+            </motion.div>
+          </>
         )}
         {view === "tasks" && (
           <motion.div key="tasks" variants={childItem}>
-            <TaskList />
+            <TaskList defaultFilter={viewFilter} />
           </motion.div>
         )}
         {view === "gmail" && (
@@ -121,10 +137,22 @@ export default function DetailPage({ view, onBack }) {
         )}
         {view === "todos" && (
           <motion.div key="todos" variants={childItem}>
-            <TodosSection />
+            <TodosSection defaultFilter={viewFilter} />
           </motion.div>
         )}
       </motion.div>
+
+      <AnimatePresence>
+        {dayViewDate && (
+          <DayView
+            date={dayViewDate}
+            events={eventList}
+            tasks={tasks}
+            onClose={() => setDayViewDate(null)}
+          />
+        )}
+        {showQuickAdd && <QuickAdd onClose={() => setShowQuickAdd(false)} />}
+      </AnimatePresence>
     </motion.div>
   );
 }

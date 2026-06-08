@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import LiquidGlass from "liquid-glass-react";
+import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import {
   IoChatbubbleEllipses, IoClose, IoSend, IoSparkles,
   IoSettings, IoKey, IoPerson, IoTrashOutline,
@@ -62,7 +62,7 @@ export default function ChatBot() {
   const store = useData();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "assistant", text: !!getApiKey() ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Add an API key in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date() },
+    { role: "assistant", text: !!getApiKey() ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Add an API key in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -85,8 +85,10 @@ export default function ChatBot() {
     }
   }, [messages, typing]);
 
+  const msgId = useRef(1);
   const addMessage = (msg) => {
-    setMessages((prev) => [...prev, { ...msg, time: new Date() }]);
+    const id = ++msgId.current;
+    setMessages((prev) => [...prev, { ...msg, id, time: new Date() }]);
   };
 
   const handleSend = async (text) => {
@@ -170,20 +172,13 @@ export default function ChatBot() {
             exit={{ opacity: 0, y: 32, scale: 0.92 }}
             transition={{ type: "spring", stiffness: 380, damping: 30 }}
           >
-          <LiquidGlass
-            mode="standard"
-            blurAmount={0.08}
-            displacementScale={40}
-            elasticity={0.12}
-            saturation={150}
-            aberrationIntensity={1.5}
+          <LiquidGlassLayer
+            displacementScale={55}
+            blurAmount={0.15}
+            saturation={120}
+            aberrationIntensity={2.5}
             cornerRadius={18}
-            style={{
-              position: "absolute", inset: 0, width: "100%", height: "100%",
-              top: "auto", left: "auto", pointerEvents: "none",
-              borderRadius: "18px", overflow: "hidden",
-            }}
-          />
+          >
           <div className="chat-panel-content">
             <div className="chat-head">
               <div className="chat-head-avatar">
@@ -259,11 +254,11 @@ export default function ChatBot() {
             </AnimatePresence>
 
             <div className="chat-body" ref={listRef}>
-              {messages.map((m, i) => {
+              {messages.map((m) => {
                 const meta = TYPE_META[m.type] || TYPE_META.unknown;
                 return (
                   <motion.div
-                    key={i}
+                    key={m.id}
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.12, ease: "easeOut" }}
@@ -350,6 +345,7 @@ export default function ChatBot() {
               </motion.button>
             </div>
           </div>
+          </LiquidGlassLayer>
           </motion.div>
         )}
       </AnimatePresence>

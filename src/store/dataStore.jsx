@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import tasksData from "../data/tasks.json";
 import eventsData from "../data/events.json";
 import classesData from "../data/classes.json";
@@ -26,6 +26,7 @@ const SEED = {
   classes: classesData,
   gmail: gmailData,
   todos: generateAutoTodos(),
+  notes: [],
 };
 
 function load() {
@@ -148,18 +149,47 @@ export function DataProvider({ children }) {
     }
   }, []);
 
+  const addNote = useCallback((date, text) => {
+    update((d) => ({
+      ...d,
+      notes: [{ id: crypto.randomUUID(), date, text, createdAt: new Date().toISOString() }, ...(d.notes || [])],
+    }));
+  }, [update]);
+
+  const deleteNote = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).filter((n) => n.id !== id),
+    }));
+  }, [update]);
+
+  const updateNote = useCallback((id, text) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).map((n) => (n.id === id ? { ...n, text } : n)),
+    }));
+  }, [update]);
+
+  const [focusMode, setFocusMode] = useState({ active: false, mode: "pomodoro", seconds: 1500 });
+
   const resetData = useCallback(() => {
     setData({ ...SEED });
   }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     ...data,
+    notes: data.notes || [],
+    focusMode,
+    setFocusMode,
     addTask, updateTask, deleteTask,
     addEvent, deleteEvent,
     addTodo, toggleTodo, deleteTodo,
     reorderTodos, exportData, importData,
+    addNote, deleteNote, updateNote,
     resetData,
-  };
+  }), [data, focusMode, setFocusMode, addTask, updateTask, deleteTask, addEvent, deleteEvent,
+      addTodo, toggleTodo, deleteTodo, reorderTodos, exportData, importData,
+      addNote, deleteNote, updateNote, resetData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
