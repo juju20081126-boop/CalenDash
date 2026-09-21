@@ -4,7 +4,7 @@
   "grade": "11",
   "school": "Example School",
   "schoolBadge": "EX",
-  "sourceName": "sample data",
+  "sourceName": "School Portal",
   "links": {
     "home": "https://example.com/student/home",
     "tasks": "https://example.com/student/tasks",
