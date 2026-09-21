@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { IoChevronBack, IoSearch, IoDownload, IoCloudUpload, IoHelpCircle } from "react-icons/io5";
 import { useData } from "../store/dataStore.jsx";
+import profile from "../data/profile.json";
 
 const LABELS = {
   calendar: "Calendar",
@@ -9,6 +10,7 @@ const LABELS = {
   gmail: "Gmail",
   classes: "Classes",
   todos: "Todos",
+  notes: "Notes",
 };
 
 export default function Topbar({ dark, onToggleTheme, showBack, onBack, viewLabel, showShortcuts, onToggleShortcuts }) {
@@ -46,15 +48,15 @@ export default function Topbar({ dark, onToggleTheme, showBack, onBack, viewLabe
             animate={{ rotate: [0, -5, 5, -5, 0] }}
             transition={{ duration: 0.6, delay: 0.5 }}
           >
-            KCIS
+            {profile.schoolBadge}
           </motion.span>
         )}
         <div>
           <div className="topbar-name">
-            {showBack ? LABELS[viewLabel] || viewLabel : "Justin Yeh"}
+            {showBack ? LABELS[viewLabel] || viewLabel : profile.name}
           </div>
           <div className="topbar-sub">
-            {showBack ? "Tap back to return home" : "Grade 11 · Daily Planner"}
+            {showBack ? "Tap back to return home" : `Grade ${profile.grade} · Daily Planner`}
           </div>
         </div>
       </div>
@@ -101,8 +103,8 @@ export default function Topbar({ dark, onToggleTheme, showBack, onBack, viewLabe
           <span className="live-dot" />
           Connected
         </div>
-        <a className="open-btn" href="https://kcis.managebac.com/student/home" target="_blank" rel="noreferrer">
-          Open ManageBac ↗
+        <a className="open-btn" href={profile.links.home} target="_blank" rel="noreferrer">
+          Open {profile.sourceName} ↗
         </a>
       </div>
     </nav>

@@ -1,0 +1,7 @@
+[
+  { "name": "Physics 101", "color": "#2563eb", "url": "https://example.com/class/physics" },
+  { "name": "Precalculus", "color": "#16a34a", "url": "https://example.com/class/precalc" },
+  { "name": "World History", "color": "#dc2626", "url": "https://example.com/class/history" },
+  { "name": "English Composition", "color": "#9333ea", "url": "https://example.com/class/english" },
+  { "name": "Intro to Economics", "color": "#ea580c", "url": "https://example.com/class/econ" }
+]

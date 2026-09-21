@@ -29,11 +29,26 @@ const SEED = {
   notes: [],
 };
 
+function migrateNote(n) {
+  if (n.content !== undefined) return n;
+  const lines = (n.text || "").split("\n");
+  return {
+    ...n,
+    title: lines[0].trim() || "Untitled",
+    content: n.text || "",
+    folder: "notes",
+    pinned: false,
+    updatedAt: n.createdAt || new Date().toISOString(),
+    deletedAt: null,
+  };
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (parsed.notes) parsed.notes = parsed.notes.map(migrateNote);
       return { ...SEED, ...parsed, todos: parsed.todos || [] };
     }
   } catch { /* ignore */ }
@@ -170,6 +185,64 @@ export function DataProvider({ children }) {
     }));
   }, [update]);
 
+  const noteHelpers = useMemo(() => {
+    const notes = data.notes || [];
+    return {
+      getNotesByFolder: (folder) => notes.filter((n) => n.folder === folder),
+      getPinnedNotes: () => notes.filter((n) => n.pinned),
+      searchNotes: (query) => {
+        if (!query.trim()) return notes;
+        const q = query.toLowerCase();
+        return notes.filter((n) => (n.title || "").toLowerCase().includes(q) || (n.content || "").toLowerCase().includes(q));
+      },
+    };
+  }, [data.notes]);
+
+  const createNote = useCallback(({ title, content, folder = "notes", id } = {}) => {
+    const now = new Date().toISOString();
+    const noteId = id || crypto.randomUUID();
+    update((d) => ({
+      ...d,
+      notes: [{ id: noteId, title: title || "Untitled", content: content || "", folder, pinned: false, createdAt: now, updatedAt: now, deletedAt: null }, ...(d.notes || [])],
+    }));
+    return noteId;
+  }, [update]);
+
+  const updateNoteContent = useCallback((id, fields) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).map((n) => (n.id === id ? { ...n, ...fields, updatedAt: new Date().toISOString() } : n)),
+    }));
+  }, [update]);
+
+  const deleteNoteToTrash = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).map((n) => (n.id === id ? { ...n, folder: "recentlyDeleted", deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : n)),
+    }));
+  }, [update]);
+
+  const hardDeleteNote = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).filter((n) => n.id !== id),
+    }));
+  }, [update]);
+
+  const restoreNote = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).map((n) => (n.id === id ? { ...n, folder: "notes", deletedAt: null, updatedAt: new Date().toISOString() } : n)),
+    }));
+  }, [update]);
+
+  const togglePinNote = useCallback((id) => {
+    update((d) => ({
+      ...d,
+      notes: (d.notes || []).map((n) => (n.id === id ? { ...n, pinned: !n.pinned, updatedAt: new Date().toISOString() } : n)),
+    }));
+  }, [update]);
+
   const [focusMode, setFocusMode] = useState({ active: false, mode: "pomodoro", seconds: 1500 });
 
   const resetData = useCallback(() => {
@@ -179,6 +252,7 @@ export function DataProvider({ children }) {
   const value = useMemo(() => ({
     ...data,
     notes: data.notes || [],
+    ...noteHelpers,
     focusMode,
     setFocusMode,
     addTask, updateTask, deleteTask,
@@ -186,10 +260,12 @@ export function DataProvider({ children }) {
     addTodo, toggleTodo, deleteTodo,
     reorderTodos, exportData, importData,
     addNote, deleteNote, updateNote,
+    createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
     resetData,
-  }), [data, focusMode, setFocusMode, addTask, updateTask, deleteTask, addEvent, deleteEvent,
+  }), [data, noteHelpers, focusMode, setFocusMode, addTask, updateTask, deleteTask, addEvent, deleteEvent,
       addTodo, toggleTodo, deleteTodo, reorderTodos, exportData, importData,
-      addNote, deleteNote, updateNote, resetData]);
+      addNote, deleteNote, updateNote,
+      createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote, resetData]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

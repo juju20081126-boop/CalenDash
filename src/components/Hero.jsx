@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { useData } from "../store/dataStore.jsx";
+import profile from "../data/profile.json";
 
 export default function Hero() {
   const { tasks, todos } = useData();
@@ -36,7 +37,7 @@ export default function Hero() {
       </div>
       <div className="hero-label">Daily Academic Planner</div>
       <div className="hero-name">
-        {"Good day, Justin".split(" ").map((word, i) => (
+        {`Good day, ${profile.firstName}`.split(" ").map((word, i) => (
           <motion.span
             key={i}
             initial={{ opacity: 0, y: 12 }}

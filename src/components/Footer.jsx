@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import profile from "../data/profile.json";
 
 export default function Footer() {
   return (
@@ -10,7 +11,7 @@ export default function Footer() {
     >
       <p>CalenDash — Daily Academic Planner</p>
       <p className="footer-sub">
-        Built with React + Framer Motion &nbsp;·&nbsp; Data from ManageBac
+        Built with React + Framer Motion &nbsp;·&nbsp; Data from {profile.sourceName}
       </p>
     </motion.footer>
   );

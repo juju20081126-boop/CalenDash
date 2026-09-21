@@ -9,6 +9,7 @@ import GmailSection from "./GmailSection.jsx";
 import ClassesSection from "./ClassesSection.jsx";
 import TodosSection from "./TodosSection.jsx";
 import NotesSection from "./NotesSection.jsx";
+import NotesPage from "./NotesPage.jsx";
 import DayView from "./DayView.jsx";
 import QuickAdd from "./QuickAdd.jsx";
 import { useCalendar } from "../hooks/useCalendar.js";
@@ -20,6 +21,7 @@ const SECTION_LABELS = {
   gmail: "Gmail",
   classes: "Classes",
   todos: "Todos",
+  notes: "Notes",
 };
 
 const container = {
@@ -138,6 +140,11 @@ export default function DetailPage({ view, viewFilter, onBack }) {
         {view === "todos" && (
           <motion.div key="todos" variants={childItem}>
             <TodosSection defaultFilter={viewFilter} />
+          </motion.div>
+        )}
+        {view === "notes" && (
+          <motion.div key="notes" variants={childItem}>
+            <NotesPage />
           </motion.div>
         )}
       </motion.div>

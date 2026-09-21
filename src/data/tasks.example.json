@@ -1,0 +1,53 @@
+{
+  "tasks": [
+    {
+      "id": 1, "title": "Chapter 3 Practice Problems", "due": "2026-09-04T15:20:00",
+      "class": "Physics 101", "classColor": "#2563eb",
+      "type": "Formative", "subtype": "Problem Set",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/1"
+    },
+    {
+      "id": 2, "title": "Unit 2 Vocabulary Quiz", "due": "2026-09-09T09:00:00",
+      "class": "World History", "classColor": "#dc2626",
+      "type": "Formative", "subtype": "Quiz",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/2"
+    },
+    {
+      "id": 3, "title": "Persuasive Essay Draft", "due": "2026-09-14T23:59:00",
+      "class": "English Composition", "classColor": "#9333ea",
+      "type": "Summative", "subtype": "Essay",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/3"
+    },
+    {
+      "id": 4, "title": "Supply and Demand Worksheet", "due": "2026-09-17T15:20:00",
+      "class": "Intro to Economics", "classColor": "#ea580c",
+      "type": "Formative", "subtype": "Worksheet",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/4"
+    },
+    {
+      "id": 5, "title": "Derivatives Review Sheet", "due": "2026-09-22T15:20:00",
+      "class": "Precalculus", "classColor": "#16a34a",
+      "type": "Formative", "subtype": "Review",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/5"
+    },
+    {
+      "id": 6, "title": "Lab Report: Motion and Friction", "due": "2026-09-25T23:59:00",
+      "class": "Physics 101", "classColor": "#2563eb",
+      "type": "Summative", "subtype": "Lab Report",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/6"
+    },
+    {
+      "id": 7, "title": "Midterm Exam", "due": "2026-09-29T08:50:00",
+      "class": "Precalculus", "classColor": "#16a34a",
+      "type": "Summative", "subtype": "Exam",
+      "status": "", "overdue": false, "soon": false,
+      "link": "https://example.com/task/7"
+    }
+  ]
+}

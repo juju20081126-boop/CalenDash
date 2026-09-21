@@ -1,0 +1,40 @@
+{
+  "2026-09-02": [
+    { "title": "Physics Lab", "time": "8:50 AM", "color": "#2563eb" },
+    { "title": "History Seminar", "time": "1:15 PM", "color": "#dc2626" }
+  ],
+  "2026-09-04": [
+    { "title": "Problem Set Due", "time": "3:20 PM", "color": "#2563eb" }
+  ],
+  "2026-09-08": [
+    { "title": "Study Group", "time": "4:00 PM", "color": "#16a34a" }
+  ],
+  "2026-09-09": [
+    { "title": "Vocabulary Quiz", "time": "9:00 AM", "color": "#dc2626" }
+  ],
+  "2026-09-11": [
+    { "title": "Office Hours", "time": "11:30 AM", "color": "#9333ea" },
+    { "title": "Econ Discussion", "time": "2:00 PM", "color": "#ea580c" }
+  ],
+  "2026-09-14": [
+    { "title": "Essay Draft Due", "time": "11:59 PM", "color": "#9333ea" }
+  ],
+  "2026-09-16": [
+    { "title": "Physics Review Session", "time": "3:30 PM", "color": "#2563eb" }
+  ],
+  "2026-09-18": [
+    { "title": "Library Research Block", "time": "10:00 AM", "color": "#9333ea" }
+  ],
+  "2026-09-22": [
+    { "title": "Review Sheet Due", "time": "3:20 PM", "color": "#16a34a" }
+  ],
+  "2026-09-24": [
+    { "title": "Group Project Sync", "time": "1:00 PM", "color": "#ea580c" }
+  ],
+  "2026-09-25": [
+    { "title": "Lab Report Due", "time": "11:59 PM", "color": "#2563eb" }
+  ],
+  "2026-09-29": [
+    { "title": "Midterm Exam", "time": "8:50 AM", "color": "#16a34a" }
+  ]
+}

@@ -1,17 +1,38 @@
-$projectDir = "C:\Users\justi\AI powered Calander"
-$url = "http://localhost:5173"
+$projectDir = $PSScriptRoot
+$port = 5173
+$url = "http://localhost:$port"
 
 Set-Location $projectDir
 
 Write-Host "Starting CalenDash..." -ForegroundColor Cyan
 
-$vite = Start-Process -WindowStyle Normal -FilePath "npx.cmd" -ArgumentList "vite --port 5173 --strictPort" -PassThru -NoNewWindow
+# Stop a previous instance still holding the port
+Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+    ForEach-Object {
+        Write-Host "  Freeing port $port from a previous instance (PID $($_.OwningProcess))..." -ForegroundColor DarkYellow
+        Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+    }
 
-Start-Sleep 10
+$vite = Start-Process -FilePath "npx.cmd" -ArgumentList "vite --port $port --strictPort" -PassThru -NoNewWindow
 
-Start-Process $url
+# Wait until the server actually accepts connections, then open the browser
+$opened = $false
+for ($i = 0; $i -lt 120; $i++) {
+    try {
+        Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 2 | Out-Null
+        $opened = $true
+        break
+    } catch {
+        Start-Sleep -Milliseconds 500
+    }
+}
 
-Write-Host "`nCalenDash is running at $url" -ForegroundColor Green
-Write-Host "Close this window or press Ctrl+C to stop." -ForegroundColor Yellow
+if ($opened) {
+    Start-Process $url
+    Write-Host "`nCalenDash is running at $url" -ForegroundColor Green
+    Write-Host "Close this window or press Ctrl+C to stop." -ForegroundColor Yellow
+} else {
+    Write-Host "`nServer did not start within 60s - check the output above." -ForegroundColor Red
+}
 
 $vite.WaitForExit()

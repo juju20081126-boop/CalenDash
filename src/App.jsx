@@ -23,6 +23,7 @@ const NAV_KEYS = {
   "4": "calendar",
   "5": "classes",
   "6": "todos",
+  "7": "notes",
 };
 
 const NOTIF_CHECKED_KEY = "calendash-notif-checked";
@@ -30,7 +31,7 @@ const NOTIF_CHECKED_KEY = "calendash-notif-checked";
 const SHORTCUTS = [
   { group: "Navigation",
     items: [
-      { key: "1–6", desc: "Jump to section" },
+      { key: "1–7", desc: "Jump to section" },
       { key: "B", desc: "Back to home" },
       { key: "Esc", desc: "Close overlay / go back" },
     ]

@@ -23,9 +23,18 @@ dist-ssr
 *.sln
 *.sw?
 
-# User data
-src/data/
+# User data - personal content stays local, examples are committed
+src/data/*.json
+!src/data/*.example.json
 .agents/
-calendash-key.txt
 
+# Secrets
 calendash-key.txt
+.env
+.env.local
+
+# Local launcher backups
+*.bak
+
+# Unrelated local scratch project
+dog-blog/

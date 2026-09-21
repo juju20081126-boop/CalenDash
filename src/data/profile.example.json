@@ -1,0 +1,14 @@
+{
+  "name": "Alex Morgan",
+  "firstName": "Alex",
+  "grade": "11",
+  "school": "Example School",
+  "schoolBadge": "EX",
+  "sourceName": "sample data",
+  "links": {
+    "home": "https://example.com/student/home",
+    "tasks": "https://example.com/student/tasks",
+    "calendar": "https://example.com/student/calendar",
+    "mail": "https://mail.google.com/mail/u/0/#inbox"
+  }
+}

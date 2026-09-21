@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import {
-  IoCalendar, IoPencil, IoMail, IoAlbums, IoChevronForward, IoCheckbox,
+  IoCalendar, IoPencil, IoMail, IoAlbums, IoChevronForward, IoCheckbox, IoDocumentText,
 } from "react-icons/io5";
 import Hero from "./Hero.jsx";
 import StatsRow from "./StatsRow.jsx";
@@ -54,7 +54,7 @@ function SectionCard({ icon, title, desc, badge, onClick, accent, children }) {
 }
 
 export default function HomePage({ onNavigate }) {
-  const { tasks, events, gmail, classes, todos } = useData();
+  const { tasks, events, gmail, classes, todos, notes } = useData();
   const now = new Date();
   const monthLabel = format(now, "MMMM yyyy");
   const monthPrefix = format(now, "yyyy-MM");
@@ -67,6 +67,7 @@ export default function HomePage({ onNavigate }) {
   const classCount = classes.length;
   const todoCount = (todos || []).length;
   const todoDone = (todos || []).filter((t) => t.done).length;
+  const notesCount = (notes || []).filter((n) => n.folder === "notes").length;
 
   return (
     <div className="home-page">
@@ -160,6 +161,25 @@ export default function HomePage({ onNavigate }) {
             ))}
             {todoCount > 3 && <div className="preview-more">+{todoCount - 3} more</div>}
           </div>
+        </SectionCard>
+
+        <SectionCard
+          icon={<IoDocumentText />}
+          title="Notes"
+          desc={`${notesCount} notes`}
+          badge={notesCount > 0 ? `${notesCount}` : "0"}
+          accent="#ff2d55"
+          onClick={() => onNavigate("notes")}
+        >
+          {notesCount > 0 && (
+            <div className="home-preview-notes">
+              {(notes || []).filter((n) => n.folder === "notes").slice(0, 3).map((n) => (
+                <div key={n.id} className="preview-note">
+                  <span className="preview-note-title">{n.title || "Untitled"}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </SectionCard>
       </div>
     </div>

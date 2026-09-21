@@ -1,7 +1,7 @@
 param()
 
 $desktop = [Environment]::GetFolderPath("Desktop")
-$projectDir = "C:\Users\justi\AI powered Calander"
+$projectDir = $PSScriptRoot
 $icoPath = Join-Path $projectDir "app-icon.ico"
 $lnkPath = Join-Path $desktop "CalenDash.lnk"
 

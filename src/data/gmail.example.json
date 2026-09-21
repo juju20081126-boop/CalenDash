@@ -1,0 +1,26 @@
+[
+  {
+    "from": "Physics 101",
+    "email": "noreply@example.com",
+    "subject": "Assignment Graded: Lab Report 2",
+    "snippet": "Your lab report has been graded. Click to view feedback.",
+    "badge": "Graded",
+    "badgeType": "success"
+  },
+  {
+    "from": "World History",
+    "email": "noreply@example.com",
+    "subject": "Reminder: Essay due Friday",
+    "snippet": "Don't forget your 1500-word essay is due this Friday at midnight.",
+    "badge": "Due soon",
+    "badgeType": "warning"
+  },
+  {
+    "from": "School Office",
+    "email": "office@example.com",
+    "subject": "Early dismissal next Wednesday",
+    "snippet": "School will dismiss at 1:00 PM next Wednesday for staff development.",
+    "badge": "Notice",
+    "badgeType": "info"
+  }
+]

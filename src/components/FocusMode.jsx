@@ -17,11 +17,16 @@ const overlay = {
 export default function FocusMode({ onClose }) {
   const { focusMode, setFocusMode } = useData();
   const [mode, setMode] = useState(focusMode.mode || "pomodoro");
-  const [seconds, setSeconds] = useState(focusMode.seconds || 1500);
+  const [seconds, setSeconds] = useState(
+    focusMode.active ? (focusMode.seconds ?? 1500) : (MODES.find((m) => m.key === (focusMode.mode || "pomodoro"))?.secs ?? 1500)
+  );
   const [running, setRunning] = useState(focusMode.active || false);
   const intervalRef = useRef(null);
+  const latestRef = useRef({ mode: focusMode.mode || "pomodoro", seconds: focusMode.active ? (focusMode.seconds ?? 1500) : 1500, running: focusMode.active || false });
 
   const currentMode = MODES.find((m) => m.key === mode) || MODES[0];
+
+  useEffect(() => { latestRef.current = { mode, seconds, running }; });
 
   useEffect(() => {
     if (running) {
@@ -40,7 +45,11 @@ export default function FocusMode({ onClose }) {
 
   useEffect(() => {
     setFocusMode({ active: running, mode, seconds });
-  }, [running, mode, seconds, setFocusMode]);
+  }, [running, mode, setFocusMode]);
+
+  useEffect(() => {
+    return () => setFocusMode(latestRef.current);
+  }, [setFocusMode]);
 
   const handleModeChange = useCallback((key) => {
     setRunning(false);

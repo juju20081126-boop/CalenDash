@@ -170,9 +170,9 @@ function buildContext(data) {
     items.map((e, i) => ({ index: i, date, title: e.title, time: e.time }))
   );
   return {
-    student: "Justin Yeh",
-    grade: "11",
-    school: "KCIS",
+    student: profile.name,
+    grade: profile.grade,
+    school: profile.school,
     tasks,
     events,
     classes: (data.classes || []).map((c) => c.name.split(" (")[0]),
@@ -246,7 +246,7 @@ export async function askAI(messages, store) {
     weekday: "long", year: "numeric", month: "long", day: "numeric",
   });
 
-  const systemPrompt = `You are Copilot, an admin assistant for Justin Yeh's academic planner.
+  const systemPrompt = `You are Copilot, an admin assistant for ${profile.name}'s academic planner.
 Today is ${now}.
 
 Current data: ${JSON.stringify(ctx)}
@@ -306,6 +306,7 @@ import tasksData from "../data/tasks.json";
 import eventsData from "../data/events.json";
 import classesData from "../data/classes.json";
 import gmailData from "../data/gmail.json";
+import profile from "../data/profile.json";
 
 const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
 const MONTHS_SHORT = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
