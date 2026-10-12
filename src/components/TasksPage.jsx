@@ -5,8 +5,10 @@ import {
 } from "date-fns";
 import { LuSearch, LuPlus, LuCheck, LuExternalLink, LuClipboardList } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
+import { SPRING_SNAPPY, BLUR_SWAP, haptic } from "../utils/motion.js";
 import { isTaskDone } from "../utils/events.js";
 import { Button, Chip, EmptyState } from "./ui.jsx";
+import { Unfold } from "./Reveal.jsx";
 import { tintStyle } from "../utils/colors.js";
 
 const FILTERS = [
@@ -53,23 +55,16 @@ function TaskRow({ task, onToggle, onEdit, today0 }) {
   const done = isTaskDone(task);
   const rel = relative(task, today0);
   return (
-    <motion.li
-      layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, height: 0, marginTop: 0 }}
-      transition={{ duration: 0.16 }}
-      className={`task-row ${done ? "is-done" : ""} ${task.overdue ? "is-overdue" : ""}`}
-    >
+    <Unfold as="li" innerClassName={`task-row ${done ? "is-done" : ""} ${task.overdue ? "is-overdue" : ""}`}>
       <button
         className="check"
         role="checkbox"
         aria-checked={done}
         aria-label={done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
-        onClick={() => onToggle(task.id)}
+        onClick={() => { if (!done) haptic(); onToggle(task.id); }}
         style={{ "--c": task.classColor || "var(--ink-3)" }}
       >
-        {done && <LuCheck />}
+        {done && <motion.span className="check-mark" initial={BLUR_SWAP.initial} animate={BLUR_SWAP.animate} transition={SPRING_SNAPPY}><LuCheck /></motion.span>}
       </button>
       <button className="task-main" onClick={() => onEdit(task)}>
         <span className="task-name">{task.title}</span>
@@ -84,7 +79,7 @@ function TaskRow({ task, onToggle, onEdit, today0 }) {
           <LuExternalLink />
         </a>
       )}
-    </motion.li>
+    </Unfold>
   );
 }
 
@@ -153,6 +148,8 @@ export default function TasksPage({ defaultFilter, onEditTask, onNew }) {
         </div>
       </div>
 
+      {/* A different filter or search swaps the whole list at once; only
+          changes within one view (finishing a task, adding one) unfold. */}
       {groups.length === 0 ? (
         <div className="card">
           <EmptyState
@@ -164,20 +161,24 @@ export default function TasksPage({ defaultFilter, onEditTask, onNew }) {
           </EmptyState>
         </div>
       ) : (
-        groups.map(([name, list]) => (
-          <section key={name} className="task-group">
-            <h2 className={`task-group-title ${name === "Overdue" ? "is-late" : ""}`}>
-              {name} <span className="task-group-count">{list.length}</span>
-            </h2>
-            <ul className="card task-list">
-              <AnimatePresence initial={false}>
-                {list.map((t) => (
-                  <TaskRow key={t.id} task={t} today0={today0} onToggle={toggleTaskDone} onEdit={onEditTask} />
-                ))}
-              </AnimatePresence>
-            </ul>
-          </section>
-        ))
+        <div key={`${filter}|${search}|${cls}`}>
+          <AnimatePresence initial={false}>
+            {groups.map(([name, list]) => (
+              <Unfold key={name} as="section" innerClassName="task-group">
+                <h2 className={`task-group-title ${name === "Overdue" ? "is-late" : ""}`}>
+                  {name} <span className="task-group-count">{list.length}</span>
+                </h2>
+                <ul className="card task-list">
+                  <AnimatePresence initial={false}>
+                    {list.map((t) => (
+                      <TaskRow key={t.id} task={t} today0={today0} onToggle={toggleTaskDone} onEdit={onEditTask} />
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              </Unfold>
+            ))}
+          </AnimatePresence>
+        </div>
       )}
     </div>
   );

@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
-import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus } from "react-icons/lu";
+import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus, LuCircleCheck, LuCopy, LuUnplug } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
-import { Button, Field, Switch, IconButton, EmptyState } from "./ui.jsx";
+import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton } from "./ui.jsx";
+import { Reveal, Unfold } from "./Reveal.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
 
 function Section({ title, desc, children }) {
@@ -17,28 +19,11 @@ function Section({ title, desc, children }) {
   );
 }
 
-/** Two-step destructive button: first click arms it, second click confirms. */
-function ConfirmButton({ label, confirmLabel, onConfirm, icon, variant = "ghost-danger", iconOnly }) {
-  const [armed, setArmed] = useState(false);
-  if (armed) {
-    return (
-      <span className="confirm">
-        <Button variant="danger" size="sm" onClick={() => { setArmed(false); onConfirm(); }}>{confirmLabel}</Button>
-        <Button variant="secondary" size="sm" onClick={() => setArmed(false)}>Cancel</Button>
-      </span>
-    );
-  }
-  if (iconOnly) {
-    return <IconButton label={label} className="icon-btn-sm" onClick={() => setArmed(true)}>{icon}</IconButton>;
-  }
-  return <Button variant={variant} size="sm" icon={icon} onClick={() => setArmed(true)}>{label}</Button>;
-}
-
 function CalendarRow({ cal }) {
   const { syncing, syncCalendar, patchCalendar, removeCalendar } = useData();
   const busy = syncing.has(cal.id);
   return (
-    <li className="cal-row">
+    <Unfold as="li" innerClassName="cal-row">
       <span className="cal-dot" style={{ background: cal.color }} />
       <div className="cal-row-text">
         <input
@@ -62,14 +47,125 @@ function CalendarRow({ cal }) {
         <LuRefreshCw />
       </IconButton>
       <ConfirmButton iconOnly label="Remove calendar" confirmLabel="Remove" icon={<LuTrash2 />} onConfirm={() => removeCalendar(cal.id)} />
-    </li>
+    </Unfold>
+  );
+}
+
+const GOOGLE_SETUP = [
+  <>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Google Cloud Console</a> and create a project (name it “CalenDash”).</>,
+  <>Turn on the <a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noreferrer">Google Calendar API</a> for that project.</>,
+  <>Under <b>Google Auth Platform</b>: in <b>Branding</b> enter the app name and your email; in <b>Audience</b> choose <b>External</b> and click <b>Publish app</b> (otherwise sign-ins expire every 7 days); in <b>Data access</b> add the scope <code>…/auth/calendar.events</code>.</>,
+  <>In <b>Clients</b>, create a client of type <b>Desktop app</b> and click <b>Download JSON</b>.</>,
+  <>Rename the file to <code>google-oauth.json</code>, put it in the CalenDash folder, then press <b>Check again</b>.</>,
+];
+
+function GoogleSection() {
+  const {
+    google, connectGoogle, disconnectGoogle, syncGoogle, refreshGoogleStatus,
+    copyExistingToGoogle, unlinkedCount, googleSync, calendars, removeCalendar,
+  } = useData();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  if (!google.checked) return null;
+
+  // Same Google calendar also added by its iCal link? Then every event shows twice.
+  const duplicate = google.connected && google.email
+    ? calendars.find((c) => /calendar\.google\.com\/calendar\/ical\//i.test(c.url)
+        && decodeURIComponent(c.url).toLowerCase().includes(`/ical/${google.email.toLowerCase()}/`))
+    : null;
+
+  const connect = async () => {
+    setBusy(true);
+    setNote("");
+    try {
+      const ok = await connectGoogle();
+      if (!ok) setNote("Google sign-in was closed before it finished.");
+    } catch (err) {
+      setNote(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section
+      title="Google Calendar"
+      desc="Two-way sync with your main Google calendar. Its events show up here and can be edited; events you add or change in CalenDash go to Google within seconds. Changes made in Google arrive every couple of minutes."
+    >
+      <Reveal show={!google.configured} gap={16} innerClassName="google-setup">
+          <p className="google-setup-lead">One-time setup (about 10 minutes). Google requires every app that signs people in to have its own key:</p>
+          <ol className="guide-steps">
+            {GOOGLE_SETUP.map((step, i) => <li key={i}>{step}</li>)}
+          </ol>
+          <div className="data-actions">
+            <Button variant="secondary" icon={<LuRefreshCw />} onClick={refreshGoogleStatus}>Check again</Button>
+          </div>
+      </Reveal>
+
+      <Reveal show={google.configured && !google.connected} gap={16} innerClassName="data-actions">
+          <Button variant="primary" icon={<LuCalendarPlus />} onClick={connect} disabled={busy} morph>
+            {busy ? "Waiting for Google…" : "Connect Google Calendar"}
+          </Button>
+          {google.error && <span className="form-error">{google.error}</span>}
+      </Reveal>
+
+      <Reveal show={google.connected} gap={16} innerClassName="settings-stack">
+          <div className="cal-list">
+            <div className="cal-row">
+              <LuCircleCheck className="google-ok" aria-hidden="true" />
+              <div className="cal-row-text">
+                <span className="cal-row-name-static">{google.email || "Google Calendar"}</span>
+                <span className={`cal-row-status ${google.error ? "is-error" : ""}`}>
+                  {google.syncing
+                    ? "Syncing…"
+                    : google.error
+                      ? google.error
+                      : googleSync.lastSyncedAt
+                        ? `Synced ${formatDistanceToNow(new Date(googleSync.lastSyncedAt), { addSuffix: true })} · main calendar`
+                        : "Connected · first sync starting"}
+                </span>
+              </div>
+              <IconButton label="Sync now" className={`icon-btn-sm ${google.syncing ? "is-spinning" : ""}`} onClick={() => syncGoogle()}>
+                <LuRefreshCw />
+              </IconButton>
+              <ConfirmButton iconOnly label="Disconnect Google Calendar" confirmLabel="Disconnect" icon={<LuUnplug />} onConfirm={disconnectGoogle} />
+            </div>
+          </div>
+
+          <Reveal show={!!duplicate} gap={16} innerClassName="google-note">
+              <span>“{duplicate?.name}” below is this same Google calendar added by its iCal link, so its events would show twice.</span>
+              <Button variant="secondary" size="sm" onClick={() => duplicate && removeCalendar(duplicate.id)}>Remove the iCal copy</Button>
+          </Reveal>
+
+          <Reveal show={unlinkedCount > 0} gap={16} innerClassName="google-note">
+              <span>
+                You have <strong>{unlinkedCount}</strong> event{unlinkedCount === 1 ? "" : "s"} from before you connected.
+                They stay in CalenDash only, unless you copy them to Google.
+              </span>
+              <ConfirmButton
+                variant="secondary"
+                label="Copy to Google"
+                confirmLabel={`Copy ${unlinkedCount} event${unlinkedCount === 1 ? "" : "s"}`}
+                icon={<LuCopy />}
+                onConfirm={copyExistingToGoogle}
+              />
+          </Reveal>
+          <p className="settings-fine">Disconnecting removes Google events from CalenDash. They stay in Google.</p>
+      </Reveal>
+      <Reveal show={!!note} gap={16}>
+        <div className="form-note" role="status">{note}</div>
+      </Reveal>
+    </Section>
   );
 }
 
 export default function SettingsPage({ themeMode, onThemeMode }) {
   const {
     profile, updateProfile, calendars, prefs, setPref, exportData, importData, eraseAll,
+    importedSummary, removeImported,
   } = useData();
+  const [removedMsg, setRemovedMsg] = useState("");
   const fileRef = useRef(null);
   const [restoreMsg, setRestoreMsg] = useState("");
   const [adding, setAdding] = useState(calendars.length === 0);
@@ -100,24 +196,28 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
         </div>
       </Section>
 
+      <GoogleSection />
+
       <Section
         title="Connected calendars"
         desc="Bring in events from Google Calendar, Outlook or Apple Calendar with their private iCal link. They refresh automatically every 30 minutes."
       >
-        {calendars.length > 0 ? (
+        <Reveal show={calendars.length > 0} gap={16}>
           <ul className="cal-list">
-            {calendars.map((c) => <CalendarRow key={c.id} cal={c} />)}
+            <AnimatePresence initial={false}>
+              {calendars.map((c) => <CalendarRow key={c.id} cal={c} />)}
+            </AnimatePresence>
           </ul>
-        ) : (
-          !adding && <EmptyState icon={<LuCalendarPlus />} title="No calendars connected" />
-        )}
-        {adding ? (
-          <div className="connect-wrap">
-            <CalendarConnectForm onConnected={() => setAdding(false)} />
-          </div>
-        ) : (
+        </Reveal>
+        <Reveal show={calendars.length === 0 && !adding} gap={16}>
+          <EmptyState icon={<LuCalendarPlus />} title="No calendars connected" />
+        </Reveal>
+        <Reveal show={adding} gap={16} innerClassName="connect-wrap">
+          <CalendarConnectForm onConnected={() => setAdding(false)} />
+        </Reveal>
+        <Reveal show={!adding} gap={16}>
           <Button variant="secondary" icon={<LuCalendarPlus />} onClick={() => setAdding(true)}>Add a calendar</Button>
-        )}
+        </Reveal>
         <div className="pref-list">
           <label className="pref">
             <span>
@@ -137,20 +237,49 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
       </Section>
 
       <Section title="Appearance">
-        <div className="segmented" role="tablist" aria-label="Theme">
-          {[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={themeMode === key}
-              className={`segmented-btn ${themeMode === key ? "is-active" : ""}`}
-              onClick={() => onThemeMode(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Theme"
+          options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]]}
+          value={themeMode}
+          onChange={onThemeMode}
+        />
       </Section>
+
+      <Reveal show={importedSummary.total > 0}>
+        <Section
+          title="Old imported data"
+          desc="An older version of CalenDash copied these in once (for example from a ManageBac export) and they never update. Remove them, then connect your school calendar's live iCal link above instead. Your notes and anything you added yourself are kept."
+        >
+          <ul className="import-list">
+            {[
+              [importedSummary.tasks, "task"],
+              [importedSummary.events, "event"],
+              [importedSummary.todos, "auto-created to-do"],
+              [importedSummary.classes, "class", "classes"],
+              [importedSummary.emails, "email summary", "email summaries"],
+            ].filter(([n]) => n > 0).map(([n, one, many]) => (
+              <li key={one}><strong>{n}</strong> {n === 1 ? one : many || `${one}s`}</li>
+            ))}
+          </ul>
+          <div className="data-actions">
+            <Button variant="secondary" icon={<LuDownload />} onClick={exportData}>Download backup first</Button>
+            <span className="spacer" />
+            <ConfirmButton
+              label="Remove old data"
+              confirmLabel={`Remove ${importedSummary.total} items`}
+              icon={<LuTrash2 />}
+              onConfirm={() => {
+                const n = importedSummary.total;
+                removeImported();
+                setRemovedMsg(`Removed ${n} old items.`);
+              }}
+            />
+          </div>
+        </Section>
+      </Reveal>
+      <Reveal show={!!removedMsg && importedSummary.total === 0}>
+        <div className="form-note settings-note" role="status">{removedMsg}</div>
+      </Reveal>
 
       <Section
         title="Your data"
@@ -163,7 +292,9 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
           <span className="spacer" />
           <ConfirmButton label="Erase everything" confirmLabel="Erase all data" icon={<LuTrash2 />} onConfirm={eraseAll} />
         </div>
-        {restoreMsg && <div className="form-note" role="status">{restoreMsg}</div>}
+        <Reveal show={!!restoreMsg} gap={16}>
+          <div className="form-note" role="status">{restoreMsg}</div>
+        </Reveal>
       </Section>
     </div>
   );

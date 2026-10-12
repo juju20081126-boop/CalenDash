@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { SPRING } from "./utils/motion.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { DataProvider, useData } from "./store/dataStore.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -202,18 +203,16 @@ function Shell({ theme }) {
               onOpenMenu={() => setMenuOpen(true)}
             />
             <div className={`main-scroll ${page === "schedule" ? "is-fixed" : ""}`}>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={page}
-                  className="page-motion"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.14, ease: "easeOut" }}
-                >
-                  {content}
-                </motion.div>
-              </AnimatePresence>
+              {/* No exit animation: the new page is usable the instant you pick it. */}
+              <motion.div
+                key={page}
+                className="page-motion"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={SPRING}
+              >
+                {content}
+              </motion.div>
             </div>
           </div>
         </main>
@@ -252,9 +251,13 @@ function Root() {
 }
 
 export default function App() {
+  // reducedMotion="user": when the OS asks for less motion, movement is
+  // dropped and only opacity changes remain.
   return (
-    <DataProvider>
-      <Root />
-    </DataProvider>
+    <MotionConfig reducedMotion="user">
+      <DataProvider>
+        <Root />
+      </DataProvider>
+    </MotionConfig>
   );
 }

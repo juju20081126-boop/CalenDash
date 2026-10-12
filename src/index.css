@@ -12,7 +12,18 @@
   color-scheme: light;
 
   --page: #dfe0de;
+  /* Soft, static wallpaper behind the app; the translucent frame picks up its color. */
+  --wallpaper:
+    radial-gradient(60% 55% at 8% 0%, rgba(164, 214, 222, 0.55), transparent 70%),
+    radial-gradient(50% 50% at 100% 100%, rgba(214, 205, 245, 0.45), transparent 70%),
+    #dfe0de;
   --frame: #f5f5f4;
+  /* Materials: heavier for structure (frame, sidebar), lighter for floating bars and sheets. */
+  --material-frame: rgba(246, 246, 245, 0.74);
+  --material-bar: rgba(255, 255, 255, 0.72);
+  --material-sheet: rgba(255, 255, 255, 0.9);
+  --material-edge: rgba(255, 255, 255, 0.75);
+  --material-blur: blur(30px) saturate(180%);
   --frame-tint: radial-gradient(120% 60% at 0% 0%, rgba(178, 216, 222, 0.45), transparent 60%);
   --card: #ffffff;
   --card-2: #fafafa;
@@ -79,7 +90,15 @@
   color-scheme: dark;
 
   --page: #0c0c0d;
+  --wallpaper:
+    radial-gradient(60% 55% at 8% 0%, rgba(60, 110, 120, 0.35), transparent 70%),
+    radial-gradient(50% 50% at 100% 100%, rgba(90, 70, 150, 0.28), transparent 70%),
+    #0c0c0d;
   --frame: #151516;
+  --material-frame: rgba(22, 22, 24, 0.78);
+  --material-bar: rgba(28, 28, 30, 0.72);
+  --material-sheet: rgba(30, 30, 32, 0.92);
+  --material-edge: rgba(255, 255, 255, 0.07);
   --frame-tint: radial-gradient(120% 60% at 0% 0%, rgba(70, 120, 130, 0.22), transparent 60%);
   --card: #1c1c1e;
   --card-2: #202022;
@@ -122,11 +141,20 @@ html, body {
   height: 100%;
 }
 
+html {
+  /* Respect the reader's browser text size: everything below is in rem. */
+  font-size: 100%;
+}
+
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
+  /* San Francisco on Apple devices (with its optical sizes and tracking
+     tables), Inter elsewhere. */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  font-size: 0.875rem;
   line-height: 1.45;
-  background: var(--page);
+  background: var(--wallpaper);
+  background-attachment: fixed;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -160,4 +188,46 @@ input, select, textarea {
 ::selection {
   background: var(--ink);
   color: var(--card);
+}
+
+/* Ease light <-> dark instead of flashing (see useTheme). */
+[data-theme-changing] *,
+[data-theme-changing] *::before,
+[data-theme-changing] *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, fill 0.35s ease !important;
+}
+
+/* Reduced transparency: frosted surfaces become solid. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material-frame: #f5f5f4;
+    --material-bar: #ffffff;
+    --material-sheet: #ffffff;
+  }
+  [data-theme="dark"] {
+    --material-frame: #151516;
+    --material-bar: #1c1c1e;
+    --material-sheet: #1e1e20;
+  }
+  :root { --material-blur: none; }
+}
+
+/* Increased contrast: firmer lines and darker secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --line: #c9c9cc;
+    --line-strong: #a9a9ad;
+    --ink-2: #3f3f44;
+    --ink-3: #626268;
+    --material-frame: #f5f5f4;
+    --material-bar: #ffffff;
+  }
+  [data-theme="dark"] {
+    --line: #4a4a4f;
+    --line-strong: #5c5c62;
+    --ink-2: #d0d0d6;
+    --ink-3: #a6a6ad;
+    --material-frame: #151516;
+    --material-bar: #1c1c1e;
+  }
 }

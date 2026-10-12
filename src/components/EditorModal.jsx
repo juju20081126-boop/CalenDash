@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { LuTrash2 } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
-import { Modal, Button, Field, ColorPicker, Switch } from "./ui.jsx";
+import { Modal, Button, Field, ColorPicker, Switch, Segmented } from "./ui.jsx";
+import { Reveal } from "./Reveal.jsx";
+import { SPRING } from "../utils/motion.js";
 import { PALETTE } from "../utils/colors.js";
 import DurationInput from "./DurationInput.jsx";
 import { formatMinutes, toTimeInput, fromTimeInput } from "../utils/time.js";
@@ -13,6 +16,14 @@ const KINDS = [
   { key: "task", label: "Task" },
   { key: "todo", label: "To-do" },
 ];
+
+// A field trading places with another: the new one sharpens in from slightly
+// below while the old one lifts and blurs away.
+const BLUR_SWAP_SOFT = {
+  initial: { opacity: 0, y: 8, filter: "blur(6px)" },
+  animate: { opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } },
+  exit: { opacity: 0, y: -4, filter: "blur(6px)" },
+};
 
 function nextHour() {
   const now = new Date();
@@ -46,7 +57,7 @@ function keyFor(request) {
 }
 
 function EditorForm({ request, onClose }) {
-  const { addEvent, updateEvent, deleteEvent, addTask, updateTask, deleteTask, addTodo, classes } = useData();
+  const { addEvent, updateEvent, deleteEvent, addTask, updateTask, deleteTask, addTodo, classes, google } = useData();
   const editingEvent = request.item;
   const editingTask = request.task;
   const isEditing = !!(editingEvent || editingTask);
@@ -54,7 +65,7 @@ function EditorForm({ request, onClose }) {
   const [kind, setKind] = useState(request.kind || "event");
   const [title, setTitle] = useState(editingEvent?.title || editingTask?.title || "");
   const [date, setDate] = useState(() => {
-    if (editingEvent) return editingEvent.date;
+    if (editingEvent) return editingEvent.dateKey || editingEvent.date;
     if (editingTask?.due) return editingTask.due.slice(0, 10);
     return format(request.date || new Date(), "yyyy-MM-dd");
   });
@@ -89,7 +100,7 @@ function EditorForm({ request, onClose }) {
         location: location.trim(),
         notes: notes.trim(),
       };
-      if (editingEvent) updateEvent(editingEvent.dateKey, editingEvent.index, date, payload);
+      if (editingEvent) updateEvent(editingEvent.dateKey, editingEvent.index, date, { ...payload, uid: editingEvent.uid });
       else addEvent(date, payload);
     } else if (kind === "task") {
       const cls = classes.find((c) => c.name === className);
@@ -108,7 +119,7 @@ function EditorForm({ request, onClose }) {
   };
 
   const remove = () => {
-    if (editingEvent) deleteEvent(editingEvent.dateKey, editingEvent.index);
+    if (editingEvent) deleteEvent(editingEvent.dateKey, editingEvent.index, editingEvent.uid);
     if (editingTask) deleteTask(editingTask.id);
     onClose();
   };
@@ -119,20 +130,7 @@ function EditorForm({ request, onClose }) {
       onSubmit={(e) => { e.preventDefault(); save(); }}
     >
       {!isEditing && (
-        <div className="segmented" role="tablist" aria-label="What to add">
-          {KINDS.map((k) => (
-            <button
-              key={k.key}
-              type="button"
-              role="tab"
-              aria-selected={kind === k.key}
-              className={`segmented-btn ${kind === k.key ? "is-active" : ""}`}
-              onClick={() => setKind(k.key)}
-            >
-              {k.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="What to add" options={KINDS.map((k) => [k.key, k.label])} value={kind} onChange={setKind} />
       )}
 
       <Field label={kind === "todo" ? "To-do" : "Title"}>
@@ -152,58 +150,73 @@ function EditorForm({ request, onClose }) {
         <Field label={kind === "task" ? "Due date" : "Date"}>
           {(id) => <input id={id} className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
         </Field>
-        {kind === "task" && (
-          <Field label="Due time" hint="Optional">
-            {(id) => <input id={id} className="input" type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />}
-          </Field>
-        )}
-        {kind === "event" && !allDay && (
-          <Field label="Starts">
-            {(id) => (
-              <input
-                id={id}
-                className="input"
-                type="time"
-                value={toTimeInput(start)}
-                onChange={(e) => { const v = fromTimeInput(e.target.value); if (v != null) setStart(v); }}
-              />
+        {/* The second slot swaps in place, so the date field never jumps. */}
+        <div className="field-slot">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {kind === "task" && (
+              <motion.div key="due" className="field-slot-item" {...BLUR_SWAP_SOFT} transition={SPRING}>
+                {/* Same height as the date field beside it, so swapping it in doesn't jolt the window. */}
+                <Field label="Due time (optional)">
+                  {(id) => <input id={id} className="input" type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />}
+                </Field>
+              </motion.div>
             )}
-          </Field>
-        )}
+            {kind === "event" && !allDay && (
+              <motion.div key="starts" className="field-slot-item" {...BLUR_SWAP_SOFT} transition={SPRING}>
+                <Field label="Starts">
+                  {(id) => (
+                    <input
+                      id={id}
+                      className="input"
+                      type="time"
+                      value={toTimeInput(start)}
+                      onChange={(e) => { const v = fromTimeInput(e.target.value); if (v != null) setStart(v); }}
+                    />
+                  )}
+                </Field>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
-      {kind === "event" && (
-        <>
-          <div className="field-row field-row-center">
-            <div className="field">
-              <span className="field-label">Duration</span>
-              <div className={allDay ? "is-disabled" : ""}>
-                <DurationInput value={duration} onChange={setDuration} />
-              </div>
+      <Reveal show={kind === "event"} gap={16} innerClassName="editor-group">
+        <div className="field-row field-row-center">
+          <div className="field">
+            <span className="field-label">Duration</span>
+            <div className={`editor-dur ${allDay ? "is-disabled" : ""}`}>
+              <DurationInput value={duration} onChange={setDuration} />
             </div>
-            <label className="inline-switch">
-              <span>All day</span>
-              <Switch checked={allDay} onChange={setAllDay} label="All day" />
-            </label>
           </div>
-          {!allDay && (
-            <div className="field-hint editor-ends">Ends at {formatMinutes(Math.min(start + duration, 1439))}</div>
-          )}
-          <Field label="Color">
-            <ColorPicker value={color} onChange={setColor} />
+          <label className="inline-switch">
+            <span>All day</span>
+            <Switch checked={allDay} onChange={setAllDay} label="All day" />
+          </label>
+        </div>
+        <Reveal show={!allDay} gap={16} pull={8}>
+          <div className="field-hint">Ends at {formatMinutes(Math.min(start + duration, 1439))}</div>
+        </Reveal>
+        <Field label="Color">
+          <ColorPicker value={color} onChange={setColor} />
+        </Field>
+        <div className="field-row">
+          <Field label="Location">
+            {(id) => <input id={id} className="input" placeholder="Optional" value={location} onChange={(e) => setLocation(e.target.value)} />}
           </Field>
-          <div className="field-row">
-            <Field label="Location">
-              {(id) => <input id={id} className="input" placeholder="Optional" value={location} onChange={(e) => setLocation(e.target.value)} />}
-            </Field>
-          </div>
-          <Field label="Notes">
-            {(id) => <textarea id={id} className="input textarea" rows={2} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />}
-          </Field>
-        </>
-      )}
+        </div>
+        <Field label="Notes">
+          {(id) => <textarea id={id} className="input textarea" rows={2} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />}
+        </Field>
+      </Reveal>
 
-      {kind === "task" && (
+      <Reveal show={kind === "event" && google.connected && (!editingEvent || !!editingEvent.googleId)} gap={16} pull={6}>
+        <div className="field-hint editor-google">
+          <span className="editor-google-dot" aria-hidden="true" />
+          {editingEvent ? "Changes sync to" : "Will be added to"} Google Calendar{google.email ? ` (${google.email})` : ""}
+        </div>
+      </Reveal>
+
+      <Reveal show={kind === "task"} gap={16}>
         <Field label="Class" hint={classes.length === 0 ? "Add classes in the Classes page to group tasks." : undefined}>
           {(id) => (
             <select id={id} className="input" value={className} onChange={(e) => setClassName(e.target.value)}>
@@ -212,7 +225,7 @@ function EditorForm({ request, onClose }) {
             </select>
           )}
         </Field>
-      )}
+      </Reveal>
 
       <div className="editor-actions">
         {isEditing && (
@@ -220,7 +233,7 @@ function EditorForm({ request, onClose }) {
         )}
         <span className="spacer" />
         <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!canSave}>
+        <Button type="submit" variant="primary" disabled={!canSave} morph>
           {isEditing ? "Save" : `Add ${KINDS.find((k) => k.key === kind).label.toLowerCase()}`}
         </Button>
       </div>

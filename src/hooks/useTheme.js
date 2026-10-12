@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 const KEY = "theme";
 const media = () => window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -26,9 +26,20 @@ export function useTheme() {
 
   const dark = mode === "dark" || (mode === "system" && systemDark);
 
+  // Ease light <-> dark instead of an abrupt brightness jump. Skipped on first
+  // paint so the page doesn't fade in from the wrong theme.
+  const firstPaint = useRef(true);
   useEffect(() => {
-    if (dark) document.documentElement.setAttribute("data-theme", "dark");
-    else document.documentElement.removeAttribute("data-theme");
+    const root = document.documentElement;
+    let timer;
+    if (!firstPaint.current) {
+      root.setAttribute("data-theme-changing", "");
+      timer = setTimeout(() => root.removeAttribute("data-theme-changing"), 400);
+    }
+    firstPaint.current = false;
+    if (dark) root.setAttribute("data-theme", "dark");
+    else root.removeAttribute("data-theme");
+    return () => clearTimeout(timer);
   }, [dark]);
 
   const setMode = useCallback((next) => {

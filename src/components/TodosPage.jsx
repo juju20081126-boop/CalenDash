@@ -3,7 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { format, startOfDay, addDays, isToday, isTomorrow, isYesterday } from "date-fns";
 import { LuSearch, LuPlus, LuCheck, LuTrash2, LuChevronUp, LuChevronDown, LuSquareCheckBig } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
+import { SPRING_SNAPPY, BLUR_SWAP, haptic } from "../utils/motion.js";
 import { Button, Chip, EmptyState, IconButton } from "./ui.jsx";
+import { Unfold } from "./Reveal.jsx";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -115,27 +117,26 @@ export default function TodosPage({ defaultFilter }) {
           </EmptyState>
         </div>
       ) : (
-        <ul className="card task-list">
+        // Keyed by the view: switching filters swaps the list at once, while
+        // adding, finishing or deleting within a view unfolds.
+        <ul className="card task-list" key={`${filter}|${search}|${sort}`}>
           <AnimatePresence initial={false}>
             {list.map((t, i) => (
-              <motion.li
+              <Unfold
                 key={t.id}
-                layout
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.16 }}
-                className={`task-row todo-row2 ${t.done ? "is-done" : ""}`}
+                as="li"
+                layout="position"
+                innerClassName={`task-row todo-row2 ${t.done ? "is-done" : ""}`}
               >
                 <button
                   className="check"
                   role="checkbox"
                   aria-checked={t.done}
                   aria-label={t.done ? `Mark "${t.text}" not done` : `Mark "${t.text}" done`}
-                  onClick={() => toggleTodo(t.id)}
+                  onClick={() => { if (!t.done) haptic(); toggleTodo(t.id); }}
                   style={{ "--c": "var(--teal)" }}
                 >
-                  {t.done && <LuCheck />}
+                  {t.done && <motion.span className="check-mark" initial={BLUR_SWAP.initial} animate={BLUR_SWAP.animate} transition={SPRING_SNAPPY}><LuCheck /></motion.span>}
                 </button>
                 <div className="task-main">
                   <span className="task-name">{t.text}</span>
@@ -150,7 +151,7 @@ export default function TodosPage({ defaultFilter }) {
                   )}
                   <IconButton label="Delete" className="icon-btn-sm icon-btn-plain" onClick={() => deleteTodo(t.id)}><LuTrash2 /></IconButton>
                 </div>
-              </motion.li>
+              </Unfold>
             ))}
           </AnimatePresence>
         </ul>

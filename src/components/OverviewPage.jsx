@@ -14,12 +14,17 @@ import { isTaskDone } from "../utils/events.js";
 import { formatMinutes, minutesOfDay } from "../utils/time.js";
 import { Button } from "./ui.jsx";
 import { tintStyle } from "../utils/colors.js";
+import { SPRING } from "../utils/motion.js";
 
 const rise = (i) => ({
   initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.22, ease: "easeOut", delay: 0.04 * i },
+  transition: { ...SPRING, delay: 0.025 * i },
 });
+
+// Pressed state for cards Motion is already animating (CSS :active would be
+// overridden by Motion's inline transform). Fires on pointer-down.
+const PRESS = { scale: 0.98, transition: { type: "spring", bounce: 0, visualDuration: 0.12 } };
 
 function greeting(now) {
   const h = now.getHours();
@@ -47,7 +52,7 @@ function ProgressCard({ icon, color, title, link, onLink, label, value, pct, i }
           style={{ background: color }}
           initial={{ width: 0 }}
           animate={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
-          transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1], delay: 0.15 + i * 0.05 }}
+          transition={{ ...SPRING, visualDuration: 0.6, delay: 0.1 + i * 0.04 }}
         />
       </div>
     </motion.section>
@@ -56,7 +61,7 @@ function ProgressCard({ icon, color, title, link, onLink, label, value, pct, i }
 
 function Tile({ color, icon, count, label, onClick, i }) {
   return (
-    <motion.button className="tile" style={tintStyle(color)} onClick={onClick} {...rise(i)}>
+    <motion.button className="tile" style={tintStyle(color)} onClick={onClick} {...rise(i)} whileTap={PRESS}>
       <span className="tile-icon">{icon}</span>
       <span className="tile-text">
         <span className="tile-count">{count}</span>
@@ -119,7 +124,7 @@ function DeadlineCard({ item, onClick, i }) {
   const days = item.days;
   const urgency = Math.max(0.06, Math.min(1, 1 - days / 14));
   return (
-    <motion.button className="card deadline" onClick={onClick} {...rise(i)}>
+    <motion.button className="card deadline" onClick={onClick} {...rise(i)} whileTap={PRESS}>
       <div className="deadline-head">
         <span className="ring" style={{ borderColor: item.color }} />
         <span className="deadline-title">{item.title}</span>
@@ -140,7 +145,7 @@ function DeadlineCard({ item, onClick, i }) {
           style={{ background: item.color }}
           initial={{ width: 0 }}
           animate={{ width: `${urgency * 100}%` }}
-          transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1], delay: 0.2 + i * 0.05 }}
+          transition={{ ...SPRING, visualDuration: 0.6, delay: 0.15 + i * 0.04 }}
         />
       </div>
     </motion.button>

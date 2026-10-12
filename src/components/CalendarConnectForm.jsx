@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { LuLink, LuChevronDown } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
-import { Button, Field, ColorPicker } from "./ui.jsx";
+import { Button, Field, ColorPicker, Segmented } from "./ui.jsx";
+import { Reveal } from "./Reveal.jsx";
 import { PALETTE } from "../utils/colors.js";
+import { SPRING } from "../utils/motion.js";
 
 const GUIDES = {
   google: {
@@ -43,31 +46,33 @@ function LinkGuide() {
         Where do I find my calendar link?
         <LuChevronDown />
       </button>
-      {open && (
-        <div className="guide-body">
-          <div className="segmented segmented-sm" role="tablist">
-            {Object.entries(GUIDES).map(([key, g]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                className={`segmented-btn ${tab === key ? "is-active" : ""}`}
-                onClick={() => setTab(key)}
+      <Reveal show={open} innerClassName="guide-body">
+          <Segmented
+            size="sm"
+            label="Calendar app"
+            options={Object.entries(GUIDES).map(([key, g]) => [key, g.label])}
+            value={tab}
+            onChange={setTab}
+          />
+          <motion.div className="guide-steps-wrap" layout="size" transition={SPRING}>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.ol
+                key={tab}
+                className="guide-steps"
+                initial={{ opacity: 0, y: 8, filter: "blur(6px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+                exit={{ opacity: 0, y: -4, filter: "blur(6px)" }}
+                transition={SPRING}
               >
-                {g.label}
-              </button>
-            ))}
-          </div>
-          <ol className="guide-steps">
-            {GUIDES[tab].steps.map((s) => <li key={s}>{s}</li>)}
-          </ol>
+                {GUIDES[tab].steps.map((s) => <li key={s}>{s}</li>)}
+              </motion.ol>
+            </AnimatePresence>
+          </motion.div>
           <p className="guide-note">
             Treat this link like a password: anyone who has it can see the calendar. CalenDash keeps it on
             this computer only. Synced calendars are read-only here; events you add in CalenDash stay in CalenDash.
           </p>
-        </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -123,7 +128,9 @@ export default function CalendarConnectForm({ onConnected, submitLabel = "Connec
       <Field label="Color">
         <ColorPicker value={color} onChange={setColor} />
       </Field>
-      {error && <div className="form-error" role="alert">{error}</div>}
+      <Reveal show={!!error} gap={14}>
+        <div className="form-error" role="alert">{error}</div>
+      </Reveal>
       <div className="connect-actions">
         <Button type="submit" variant="primary" disabled={!url.trim() || busy}>
           {busy ? "Checking link…" : submitLabel}

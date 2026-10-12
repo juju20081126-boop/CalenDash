@@ -4,18 +4,27 @@ import { LuArrowRight, LuCheck, LuSparkles, LuFileText } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
 import { Button, Field, Logo } from "./ui.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
+import { SPRING } from "../utils/motion.js";
 
+// Forward slides in from the right and leaves to the left; Back reverses it,
+// so each step returns the way it left.
 const slide = {
-  initial: { opacity: 0, x: 24 },
-  animate: { opacity: 1, x: 0 },
-  exit: { opacity: 0, x: -24 },
-  transition: { duration: 0.2, ease: "easeOut" },
+  variants: {
+    enter: (dir) => ({ opacity: 0, x: 28 * dir, filter: "blur(6px)" }),
+    center: { opacity: 1, x: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } },
+    leave: (dir) => ({ opacity: 0, x: -28 * dir, filter: "blur(6px)" }),
+  },
+  initial: "enter",
+  animate: "center",
+  exit: "leave",
+  transition: SPRING,
 };
 
 export default function Onboarding() {
   const { profile, tasks, events, notes, todos, calendars, completeOnboarding } = useData();
   const hasExisting = tasks.length > 0 || Object.keys(events).length > 0 || notes.length > 0 || todos.length > 0;
-  const [step, setStep] = useState(0);
+  const [[step, dir], setStepDir] = useState([0, 1]);
+  const setStep = (next) => setStepDir([next, next >= step ? 1 : -1]);
   const [name, setName] = useState(profile.name || "");
   const [school, setSchool] = useState(profile.school || "");
   const [sample, setSample] = useState(false);
@@ -35,11 +44,11 @@ export default function Onboarding() {
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           {step === 0 && (
             <motion.form
               key="you"
-              {...slide}
+              {...slide} custom={dir}
               className="onboard-body"
               onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(1); }}
             >
@@ -65,7 +74,7 @@ export default function Onboarding() {
           )}
 
           {step === 1 && (
-            <motion.div key="cal" {...slide} className="onboard-body">
+            <motion.div key="cal" {...slide} custom={dir} className="onboard-body">
               <h1 className="onboard-title">Bring in your calendars</h1>
               <p className="onboard-sub">
                 Paste the private iCal link from Google Calendar, Outlook or Apple Calendar and your events show up here.
@@ -100,7 +109,7 @@ export default function Onboarding() {
           )}
 
           {step === 2 && (
-            <motion.div key="start" {...slide} className="onboard-body">
+            <motion.div key="start" {...slide} custom={dir} className="onboard-body">
               <h1 className="onboard-title">How do you want to start?</h1>
               <p className="onboard-sub">Sample data is handy for a quick look around. You can erase it anytime in Settings.</p>
               <div className="choice-grid" role="radiogroup">

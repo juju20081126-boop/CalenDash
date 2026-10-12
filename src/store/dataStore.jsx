@@ -3,6 +3,8 @@ import { addDays } from "date-fns";
 import { buildSampleData } from "../utils/sampleData.js";
 import { parseIcs, normalizeFeedUrl } from "../utils/ics.js";
 import { isTaskDone, isTaskOverdue } from "../utils/events.js";
+import { findImported, withoutImported } from "../utils/legacyImport.js";
+import { needsPush, toGoogle, reconcile, syncWindow, findByUid } from "../utils/googleSync.js";
 
 const STORAGE_KEY = "calendash-data";
 const SYNC_KEY = "calendash-sync";
@@ -10,6 +12,8 @@ const SYNC_KEY = "calendash-sync";
 const SYNC_PAST_DAYS = 90;
 const SYNC_FUTURE_DAYS = 400;
 const AUTO_SYNC_MS = 30 * 60 * 1000;
+const GOOGLE_SYNC_MS = 2 * 60 * 1000;
+const GOOGLE_PUSH_DELAY_MS = 1200;
 
 const EMPTY = {
   profile: { name: "", school: "", onboarded: false },
@@ -21,7 +25,28 @@ const EMPTY = {
   notes: [],
   calendars: [],
   prefs: { showLocal: true, showTasks: true },
+  googleSync: { deletes: [], lastSyncedAt: null },
 };
+
+const newUid = () => crypto.randomUUID();
+
+/** Every local event gets a stable uid; sync can't rely on list positions. */
+function withUids(events) {
+  const out = {};
+  for (const [dateKey, list] of Object.entries(events || {})) {
+    out[dateKey] = (list || []).map((ev) => (ev.uid ? ev : { ...ev, uid: newUid() }));
+  }
+  return out;
+}
+
+function mapEvents(events, fn) {
+  const out = {};
+  for (const [dateKey, list] of Object.entries(events || {})) {
+    const kept = (list || []).map(fn).filter(Boolean);
+    if (kept.length) out[dateKey] = kept;
+  }
+  return out;
+}
 
 function migrateNote(n) {
   if (n.content !== undefined) return n;
@@ -44,6 +69,8 @@ function normalize(parsed) {
   next.notes = (parsed.notes || []).map(migrateNote);
   next.todos = parsed.todos || [];
   next.calendars = parsed.calendars || [];
+  next.events = withUids(parsed.events);
+  next.googleSync = { ...EMPTY.googleSync, ...(parsed.googleSync || {}) };
   return next;
 }
 
@@ -94,12 +121,53 @@ async function downloadCalendar(url) {
   return { ...result, fetchedAt: new Date().toISOString() };
 }
 
-function toStoredEvent(event) {
-  const out = { title: event.title, time: event.time || "All day", color: event.color || "#4f7cff" };
+function toStoredEvent(event, prev = {}) {
+  const out = {
+    uid: prev.uid || event.uid || newUid(),
+    title: event.title,
+    time: event.time || "All day",
+    color: event.color || "#4f7cff",
+  };
   if (event.duration) out.duration = event.duration;
   if (event.notes) out.notes = event.notes;
   if (event.location) out.location = event.location;
+  if (event.endDate) out.endDate = event.endDate;
+  // Sync bookkeeping carries over from the stored version.
+  if (prev.googleId) out.googleId = prev.googleId;
+  if (prev.gUpdated) out.gUpdated = prev.gUpdated;
+  if (prev.pending) out.pending = true;
+  if (prev.rev) out.rev = prev.rev;
   return out;
+}
+
+async function gapi(path, { method = "GET", body } = {}) {
+  let res;
+  try {
+    res = await fetch(`/api/google${path}`, {
+      method,
+      headers: { "X-CalenDash": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw Object.assign(new Error("CalenDash's local server isn't running."), { status: 0 });
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(json.error || `Google sync failed (${res.status}).`), { status: res.status });
+  return json;
+}
+
+/** After a successful push: link the event, and clear `pending` unless it was edited again meanwhile. */
+function markPushed(d, uid, rev, saved) {
+  const hit = findByUid(d.events, uid);
+  if (!hit) {
+    // Deleted locally while the push was in flight: remove it from Google too.
+    return { ...d, googleSync: { ...d.googleSync, deletes: [...d.googleSync.deletes, saved.id] } };
+  }
+  const ev = { ...hit.event, googleId: saved.id, gUpdated: saved.updated };
+  if ((hit.event.rev || 0) === (rev || 0)) delete ev.pending;
+  const list = [...d.events[hit.dateKey]];
+  list[hit.index] = ev;
+  return { ...d, events: { ...d.events, [hit.dateKey]: list } };
 }
 
 const DataContext = createContext(null);
@@ -108,6 +176,9 @@ export function DataProvider({ children }) {
   const [data, setData] = useState(load);
   const [syncCache, setSyncCache] = useState(loadSyncCache);
   const [syncing, setSyncing] = useState(() => new Set());
+  const [google, setGoogle] = useState({ checked: false, configured: false, connected: false, email: null, syncing: false, error: null });
+  const googleRef = useRef(google);
+  useEffect(() => { googleRef.current = google; }, [google]);
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; }, [data]);
 
@@ -125,6 +196,7 @@ export function DataProvider({ children }) {
   const completeOnboarding = useCallback(({ name, school, sample }) => {
     update((d) => {
       const base = sample ? { ...d, ...buildSampleData() } : d;
+      base.events = withUids(base.events);
       return { ...base, profile: { ...d.profile, name: name.trim(), school: (school || "").trim(), onboarded: true } };
     });
   }, [update]);
@@ -163,38 +235,58 @@ export function DataProvider({ children }) {
   /* ── Local events (shape shared with the AI assistant) ── */
 
   const addEvent = useCallback((dateStr, event) => {
+    const stored = toStoredEvent(event);
+    // Created while Google is connected: send it there too.
+    if (googleRef.current.connected) stored.pending = true;
     update((d) => {
       const existing = d.events[dateStr] || [];
-      return { ...d, events: { ...d.events, [dateStr]: [...existing, toStoredEvent(event)] } };
+      return { ...d, events: { ...d.events, [dateStr]: [...existing, stored] } };
     });
   }, [update]);
 
   const updateEvent = useCallback((dateStr, index, newDateStr, event) => {
     update((d) => {
+      // Prefer the stable uid: a sync may have reordered the day since the editor opened.
+      const hit = event.uid ? findByUid(d.events, event.uid) : null;
+      const fromKey = hit ? hit.dateKey : dateStr;
+      const at = hit ? hit.index : index;
       const events = { ...d.events };
-      const from = [...(events[dateStr] || [])];
-      if (!from[index]) return d;
-      const stored = toStoredEvent(event);
-      if (newDateStr === dateStr) {
-        from[index] = stored;
-        events[dateStr] = from;
+      const from = [...(events[fromKey] || [])];
+      const prev = from[at];
+      if (!prev) return d;
+      const keepSpan = prev.endDate && newDateStr === fromKey && (event.time || "All day") === "All day";
+      const stored = toStoredEvent({ ...event, endDate: event.endDate || (keepSpan ? prev.endDate : undefined) }, prev);
+      stored.rev = (prev.rev || 0) + 1;
+      // Linked to Google (or still waiting to be sent): send the edit.
+      if (prev.googleId || prev.pending) stored.pending = true;
+      if (newDateStr === fromKey) {
+        from[at] = stored;
+        events[fromKey] = from;
       } else {
-        from.splice(index, 1);
-        if (from.length) events[dateStr] = from;
-        else delete events[dateStr];
+        from.splice(at, 1);
+        if (from.length) events[fromKey] = from;
+        else delete events[fromKey];
         events[newDateStr] = [...(events[newDateStr] || []), stored];
       }
       return { ...d, events };
     });
   }, [update]);
 
-  const deleteEvent = useCallback((dateStr, index) => {
+  const deleteEvent = useCallback((dateStr, index, uid) => {
     update((d) => {
-      const list = (d.events[dateStr] || []).filter((_, i) => i !== index);
+      const hit = uid ? findByUid(d.events, uid) : null;
+      const key = hit ? hit.dateKey : dateStr;
+      const at = hit ? hit.index : index;
+      const removed = (d.events[key] || [])[at];
+      if (!removed) return d;
+      const list = d.events[key].filter((_, i) => i !== at);
       const next = { ...d.events };
-      if (list.length === 0) delete next[dateStr];
-      else next[dateStr] = list;
-      return { ...d, events: next };
+      if (list.length === 0) delete next[key];
+      else next[key] = list;
+      const googleSync = removed.googleId
+        ? { ...d.googleSync, deletes: [...d.googleSync.deletes, removed.googleId] }
+        : d.googleSync;
+      return { ...d, events: next, googleSync };
     });
   }, [update]);
 
@@ -405,6 +497,172 @@ export function DataProvider({ children }) {
     return () => clearInterval(timer);
   }, [onboarded, hasCalendars, syncAll]);
 
+  /* ── Google Calendar (two-way) ── */
+
+  const refreshGoogleStatus = useCallback(async () => {
+    try {
+      const status = await gapi("/status");
+      setGoogle((g) => ({ ...g, ...status, checked: true }));
+      return status;
+    } catch {
+      setGoogle((g) => ({ ...g, checked: true }));
+      return null;
+    }
+  }, []);
+
+  useEffect(() => { refreshGoogleStatus(); }, [refreshGoogleStatus]);
+
+  const googleBusy = useRef(false);
+  const googleAgain = useRef(false);
+  const syncGoogleRef = useRef(null);
+
+  const syncGoogle = useCallback(async () => {
+    if (!googleRef.current.connected) return;
+    if (googleBusy.current) { googleAgain.current = true; return; }
+    googleBusy.current = true;
+    setGoogle((g) => ({ ...g, syncing: true }));
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    try {
+      const snap = dataRef.current;
+
+      // 1. Deletions made in CalenDash
+      for (const id of snap.googleSync.deletes) {
+        await gapi(`/events/${encodeURIComponent(id)}`, { method: "DELETE" });
+        update((d) => ({ ...d, googleSync: { ...d.googleSync, deletes: d.googleSync.deletes.filter((x) => x !== id) } }));
+      }
+
+      // 2. New and edited events
+      for (const [dateKey, list] of Object.entries(snap.events)) {
+        for (const ev of list) {
+          if (!needsPush(ev)) continue;
+          const body = toGoogle(ev, dateKey, tz);
+          let saved;
+          try {
+            saved = ev.googleId
+              ? await gapi(`/events/${encodeURIComponent(ev.googleId)}`, { method: "PATCH", body })
+              : await gapi("/events", { method: "POST", body });
+          } catch (err) {
+            // Deleted in Google while edited here: the local edit wins, recreate it.
+            if (err.status === 404 || err.status === 410) saved = await gapi("/events", { method: "POST", body });
+            else throw err;
+          }
+          update((d) => markPushed(d, ev.uid, ev.rev, saved));
+        }
+      }
+
+      // 3. Everything Google has in the window
+      const win = syncWindow();
+      const { items } = await gapi(`/events?timeMin=${encodeURIComponent(win.from.toISOString())}&timeMax=${encodeURIComponent(win.to.toISOString())}`);
+      const syncedAt = new Date().toISOString();
+      update((d) => {
+        const merged = reconcile(d.events, items, win, newUid);
+        return {
+          ...d,
+          events: merged.changed ? merged.events : d.events,
+          googleSync: { ...d.googleSync, lastSyncedAt: syncedAt },
+        };
+      });
+      setGoogle((g) => ({ ...g, syncing: false, error: null }));
+    } catch (err) {
+      setGoogle((g) => ({
+        ...g,
+        syncing: false,
+        error: err.message,
+        ...(err.status === 401 ? { connected: false } : {}),
+      }));
+    } finally {
+      googleBusy.current = false;
+      if (googleAgain.current) {
+        googleAgain.current = false;
+        setTimeout(() => syncGoogleRef.current?.(), 300);
+      }
+    }
+  }, [update]);
+  useEffect(() => { syncGoogleRef.current = syncGoogle; }, [syncGoogle]);
+
+  /** Opens Google sign-in in a popup; resolves true once connected. */
+  const connectGoogle = useCallback(async () => {
+    const { url } = await gapi("/auth/start");
+    const popup = window.open(url, "calendash-google", "width=520,height=700");
+    if (!popup) {
+      window.location.assign(url); // pop-ups blocked: sign in in this tab, it comes back here
+      return false;
+    }
+    return new Promise((resolve) => {
+      let finished = false;
+      const finish = async () => {
+        if (finished) return;
+        finished = true;
+        window.removeEventListener("message", onMessage);
+        clearInterval(timer);
+        const status = await refreshGoogleStatus();
+        if (status?.connected) {
+          googleRef.current = { ...googleRef.current, ...status };
+          syncGoogleRef.current?.();
+        }
+        resolve(!!status?.connected);
+      };
+      const onMessage = (e) => {
+        if (e.origin === window.location.origin && e.data?.type === "calendash-google") finish();
+      };
+      const timer = setInterval(() => { if (popup.closed) finish(); }, 500);
+      window.addEventListener("message", onMessage);
+    });
+  }, [refreshGoogleStatus]);
+
+  /** Disconnect: Google events leave CalenDash (they stay in Google). */
+  const disconnectGoogle = useCallback(async () => {
+    await gapi("/disconnect", { method: "POST" }).catch(() => {});
+    update((d) => ({
+      ...d,
+      events: mapEvents(d.events, (ev) => {
+        if (ev.googleId) return null;
+        if (!ev.pending) return ev;
+        const rest = { ...ev };
+        delete rest.pending;
+        return rest;
+      }),
+      googleSync: { deletes: [], lastSyncedAt: null },
+    }));
+    setGoogle((g) => ({ ...g, connected: false, email: null, error: null }));
+  }, [update]);
+
+  const unlinkedCount = useMemo(
+    () => Object.values(data.events).reduce((n, list) => n + list.filter((e) => !e.googleId && !e.pending).length, 0),
+    [data.events]
+  );
+
+  /** Opt-in: send events that existed before connecting to Google. */
+  const copyExistingToGoogle = useCallback(() => {
+    update((d) => ({ ...d, events: mapEvents(d.events, (ev) => (ev.googleId || ev.pending ? ev : { ...ev, pending: true })) }));
+  }, [update]);
+
+  const googleConnected = google.connected;
+  useEffect(() => {
+    if (!googleConnected || !onboarded) return undefined;
+    syncGoogle();
+    const timer = setInterval(syncGoogle, GOOGLE_SYNC_MS);
+    const onFocus = () => { if (document.visibilityState === "visible") syncGoogle(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [googleConnected, onboarded, syncGoogle]);
+
+  // Push local changes shortly after they happen.
+  const hasGoogleWork = useMemo(
+    () => data.googleSync.deletes.length > 0 || Object.values(data.events).some((list) => list.some(needsPush)),
+    [data.events, data.googleSync.deletes]
+  );
+  useEffect(() => {
+    if (!googleConnected || !hasGoogleWork) return undefined;
+    const timer = setTimeout(syncGoogle, GOOGLE_PUSH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [googleConnected, hasGoogleWork, data.events, syncGoogle]);
+
   /* ── Backup ── */
 
   const exportData = useCallback(() => {
@@ -429,6 +687,12 @@ export function DataProvider({ children }) {
       return false;
     }
   }, []);
+
+  // Old one-time imports (e.g. a ManageBac export) that never refresh.
+  const importedSummary = useMemo(() => findImported(data), [data]);
+  const removeImported = useCallback(() => {
+    update((d) => withoutImported(d));
+  }, [update]);
 
   const eraseAll = useCallback(() => {
     setSyncCache({});
@@ -460,7 +724,8 @@ export function DataProvider({ children }) {
     addNote, deleteNote, updateNote,
     createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
     connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
-    exportData, importData, eraseAll,
+    exportData, importData, eraseAll, importedSummary, removeImported,
+    google, connectGoogle, disconnectGoogle, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus,
   }), [data, tasks, noteHelpers, syncCache, syncing, focusMode,
       updateProfile, completeOnboarding, setPref,
       addTask, updateTask, deleteTask, toggleTaskDone,
@@ -470,7 +735,8 @@ export function DataProvider({ children }) {
       addNote, deleteNote, updateNote,
       createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
       connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
-      exportData, importData, eraseAll]);
+      exportData, importData, eraseAll, importedSummary, removeImported,
+      google, connectGoogle, disconnectGoogle, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

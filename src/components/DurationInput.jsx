@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuPencil, LuCheck } from "react-icons/lu";
+import { SPRING_MORPH, SPRING_SNAPPY, BLUR_SWAP } from "../utils/motion.js";
 
-const spring = { type: "spring", stiffness: 520, damping: 38 };
+// The pill splitting and merging overshoots a touch, like the reference video.
+const spring = SPRING_MORPH;
 
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const toInt = (s) => {
@@ -73,9 +75,9 @@ export default function DurationInput({ value, onChange, label = "Duration" }) {
             onKeyDown={onKeyDown(setHours, 23)}
           />
         ) : (
-          <motion.span layout="position" className="dur-num">{h}</motion.span>
+          <motion.span layout="position" transition={spring} className="dur-num">{h}</motion.span>
         )}
-        <motion.span layout="position" className="dur-unit">Hr.</motion.span>
+        <motion.span layout="position" transition={spring} className="dur-unit">Hr.</motion.span>
       </motion.label>
 
       <motion.label layout transition={spring} className="dur-seg">
@@ -90,9 +92,9 @@ export default function DurationInput({ value, onChange, label = "Duration" }) {
             onKeyDown={onKeyDown(setMins, 59)}
           />
         ) : (
-          <motion.span layout="position" className="dur-num">{m}</motion.span>
+          <motion.span layout="position" transition={spring} className="dur-num">{m}</motion.span>
         )}
-        <motion.span layout="position" className="dur-unit">Min.</motion.span>
+        <motion.span layout="position" transition={spring} className="dur-unit">Min.</motion.span>
       </motion.label>
 
       <motion.button
@@ -106,10 +108,8 @@ export default function DurationInput({ value, onChange, label = "Duration" }) {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={editing ? "check" : "pencil"}
-            initial={{ opacity: 0, scale: 0.6, filter: "blur(3px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: 0.6, filter: "blur(3px)" }}
-            transition={{ duration: 0.16 }}
+            {...BLUR_SWAP}
+            transition={SPRING_SNAPPY}
             className="dur-icon"
           >
             {editing ? <LuCheck /> : <LuPencil />}

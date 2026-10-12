@@ -10,7 +10,8 @@ and needs no account.
 
 - **Overview dashboard**: what's next, task progress, today's to-dos, a mini month calendar and countdowns to upcoming deadlines
 - **Schedule**: day, week and month views with a live "now" line, overlapping events side by side, and click-an-empty-slot to add
-- **Calendar sync**: paste a calendar's private iCal link and its events appear, including repeating events and time zones. Synced calendars refresh every 30 minutes.
+- **Two-way Google Calendar sync**: events you add or edit show up in Google, and Google's show up here (see below)
+- **Calendar subscriptions**: paste any calendar's private iCal link (Google, Outlook, Apple, ManageBac…) to see its events, read-only. Refreshes every 30 minutes.
 - **Tasks** grouped by Overdue / Today / This week / Later, with classes and colors
 - **To-dos**, **Notes**, **Classes** and a **Focus timer**
 - Light, dark or follow-your-system theme; works on phones and tablets too
@@ -62,6 +63,39 @@ setup) and paste the calendar's iCal link:
 Treat these links like passwords: anyone with the link can see that calendar.
 Synced calendars are **read-only** in CalenDash. Events you create here stay in CalenDash.
 
+## Two-way Google Calendar sync
+
+Settings → **Google Calendar** connects your main Google calendar both ways:
+its events show up in CalenDash and can be edited there, and events you add,
+change or delete in CalenDash go to Google within seconds. Changes made in
+Google arrive every couple of minutes (and whenever you come back to the tab).
+
+Events that existed in CalenDash before you connected are never pushed by
+surprise. Use **Copy to Google** if you want them there. Disconnecting removes
+Google's events from CalenDash; they stay in Google.
+
+### One-time setup (whoever distributes CalenDash does this once)
+
+Google requires every app that signs people in to have its own OAuth client:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/projectcreate), create a project.
+2. Enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
+3. **Google Auth Platform**: set the app name and support email (*Branding*);
+   choose *External* and **Publish app** (*Audience*). Testing mode makes
+   sign-ins expire every 7 days. Add the scope `.../auth/calendar.events`
+   (*Data access*).
+4. **Clients → Create client → Desktop app**, then **Download JSON**.
+5. Save it as `google-oauth.json` in the CalenDash folder (or put
+   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env.local`). No restart needed.
+
+Until Google reviews the app, people see an "unverified app" screen
+(Advanced → Go to CalenDash) and at most 100 people can connect.
+
+**Where things live:** the sign-in is stored only on your computer in
+`.calendash/google-token.json`. Both that folder and `google-oauth.json` are
+gitignored. CalenDash only asks for access to calendar events (plus your email
+address to show which account is connected).
+
 ## Scripts
 
 | Command | Does |
@@ -76,6 +110,8 @@ Synced calendars are **read-only** in CalenDash. Events you create here stay in 
 
 ```
 server/icsProxy.js     local relay that downloads calendar feeds (dev + preview server)
+server/google.js       Google sign-in (OAuth + PKCE) and Calendar API calls; token stays on disk locally
+src/utils/googleSync.js  two-way sync: mapping and merging local <-> Google events
 src/utils/ics.js       .ics parsing: repeating events, exceptions, time zones (ical.js)
 src/utils/events.js    one event model for local events, synced events and task deadlines
 src/store/dataStore.jsx  all app data, saved to localStorage

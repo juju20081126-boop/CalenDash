@@ -1,7 +1,9 @@
+import { motion } from "framer-motion";
 import { LuTimer, LuKeyboard, LuPanelLeft } from "react-icons/lu";
 import { NAV, PAGE_META } from "../navigation.jsx";
 import { useData } from "../store/dataStore.jsx";
 import { Avatar, Logo } from "./ui.jsx";
+import { SPRING } from "../utils/motion.js";
 
 function NavItem({ item, active, collapsed, badge, onClick }) {
   return (
@@ -11,6 +13,7 @@ function NavItem({ item, active, collapsed, badge, onClick }) {
       aria-current={active ? "page" : undefined}
       title={collapsed ? item.label : undefined}
     >
+      {active && <motion.span layoutId="nav-active" className="nav-active" transition={SPRING} />}
       <span className="nav-icon">{item.icon}</span>
       <span className="nav-label">{item.label}</span>
       {badge ? <span className="nav-badge">{badge}</span> : item.key && <kbd className="nav-kbd">{item.key}</kbd>}

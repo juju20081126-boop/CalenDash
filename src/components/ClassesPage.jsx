@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { LuPlus, LuTrash2, LuBookOpen, LuExternalLink } from "react-icons/lu";
 import { useData } from "../store/dataStore.jsx";
 import { isTaskDone } from "../utils/events.js";
-import { Button, ColorPicker, EmptyState, IconButton } from "./ui.jsx";
+import { Button, ColorPicker, EmptyState, ConfirmButton } from "./ui.jsx";
+import { Reveal } from "./Reveal.jsx";
 import { PALETTE, tintStyle } from "../utils/colors.js";
+import { SPRING } from "../utils/motion.js";
 
 function ClassCard({ cls, index, openTasks, onOpenTasks, i }) {
   const { updateClass, deleteClass } = useData();
   const [editingColor, setEditingColor] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(cls.name);
 
   const commitName = () => {
@@ -24,7 +25,7 @@ function ClassCard({ cls, index, openTasks, onOpenTasks, i }) {
       style={tintStyle(cls.color)}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, delay: i * 0.03 }}
+      transition={{ ...SPRING, delay: i * 0.025 }}
     >
       <div className="class-card-top">
         <button
@@ -46,18 +47,11 @@ function ClassCard({ cls, index, openTasks, onOpenTasks, i }) {
             <LuExternalLink />
           </a>
         )}
-        {confirming ? (
-          <span className="confirm">
-            <Button variant="danger" size="sm" onClick={() => deleteClass(index)}>Delete</Button>
-            <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>Keep</Button>
-          </span>
-        ) : (
-          <IconButton label="Delete class" className="icon-btn-sm icon-btn-plain" onClick={() => setConfirming(true)}><LuTrash2 /></IconButton>
-        )}
+        <ConfirmButton iconOnly plain label="Delete class" confirmLabel="Delete" cancelLabel="Keep" icon={<LuTrash2 />} onConfirm={() => deleteClass(index)} />
       </div>
-      {editingColor && (
+      <Reveal show={editingColor} gap={12}>
         <ColorPicker value={cls.color} onChange={(c) => { updateClass(index, { color: c }); setEditingColor(false); }} />
-      )}
+      </Reveal>
       <button className="class-tasks" onClick={onOpenTasks}>
         <span className="class-tasks-count">{openTasks}</span> open task{openTasks === 1 ? "" : "s"}
       </button>
@@ -100,7 +94,20 @@ export default function ClassesPage({ onNavigate }) {
         />
         <ColorPicker value={color} onChange={setColor} />
         <Button type="submit" variant="primary" size="sm" icon={<LuPlus />} disabled={!name.trim() || duplicate}>Add</Button>
-        {duplicate && <span className="form-error">You already have that class.</span>}
+        <AnimatePresence initial={false}>
+          {duplicate && (
+            <motion.span
+              key="dup"
+              className="form-error"
+              initial={{ opacity: 0, filter: "blur(4px)" }}
+              animate={{ opacity: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+              exit={{ opacity: 0, filter: "blur(4px)" }}
+              transition={SPRING}
+            >
+              You already have that class.
+            </motion.span>
+          )}
+        </AnimatePresence>
       </form>
 
       {classes.length === 0 ? (

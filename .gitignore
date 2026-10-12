@@ -29,6 +29,8 @@ src/data/*.json
 .agents/
 
 # Secrets
+.calendash/
+google-oauth.json
 calendash-key.txt
 .env
 .env.local

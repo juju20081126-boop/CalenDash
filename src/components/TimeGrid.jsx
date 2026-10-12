@@ -82,8 +82,8 @@ export default function TimeGrid({ days, byDate, onSlot, onOpen }) {
   const showsToday = days.some((d) => isToday(d));
   const [expanded, setExpanded] = useState(false);
 
-  // Start scrolled near "now" (or the morning), like a real calendar app.
-  const firstKey = format(days[0], "yyyy-MM-dd");
+  // Start scrolled near "now" (or the morning) when the grid first appears or
+  // switches between day and week. Paging to another week keeps your place.
   useEffect(() => {
     // Wait a frame so the flex layout has its final height before scrolling.
     const frame = requestAnimationFrame(() => {
@@ -93,9 +93,9 @@ export default function TimeGrid({ days, byDate, onSlot, onOpen }) {
       el.scrollTop = (target / 60) * HOUR;
     });
     return () => cancelAnimationFrame(frame);
-  // Only when the visible range changes, not every minute.
+  // Not on every minute tick or week change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstKey, days.length]);
+  }, [days.length]);
 
   const columns = days.map((day) => {
     const key = format(day, "yyyy-MM-dd");

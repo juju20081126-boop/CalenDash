@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   format, startOfWeek, addDays, addWeeks, addMonths, isSameMonth, isSameYear, isToday,
 } from "date-fns";
@@ -7,6 +7,7 @@ import { useCalendarItems } from "../hooks/useCalendarItems.js";
 import { Button, Chip } from "./ui.jsx";
 import TimeGrid from "./TimeGrid.jsx";
 import MonthGrid from "./MonthGrid.jsx";
+import SwipePager from "./SwipePager.jsx";
 
 const VIEWS = [
   { key: "day", label: "Day" },
@@ -37,6 +38,7 @@ export default function SchedulePage({ anchor, setAnchor, view, setView, onNew, 
     });
   };
 
+  const pager = useRef(null);
   const step = (dir) => {
     setAnchor((a) => (view === "day" ? addDays(a, dir) : view === "week" ? addWeeks(a, dir) : addMonths(a, dir)));
   };
@@ -55,8 +57,8 @@ export default function SchedulePage({ anchor, setAnchor, view, setView, onNew, 
         <div className="sched-title-wrap">
           <h1 className="sched-title">{rangeTitle(view, anchor)}</h1>
           <div className="sched-nav">
-            <button className="icon-btn icon-btn-sm" aria-label="Previous" onClick={() => step(-1)}><LuChevronLeft /></button>
-            <button className="icon-btn icon-btn-sm" aria-label="Next" onClick={() => step(1)}><LuChevronRight /></button>
+            <button className="icon-btn icon-btn-sm" aria-label="Previous" onClick={() => pager.current?.page(-1)}><LuChevronLeft /></button>
+            <button className="icon-btn icon-btn-sm" aria-label="Next" onClick={() => pager.current?.page(1)}><LuChevronRight /></button>
             <button className={`btn btn-secondary btn-sm ${onToday ? "is-muted" : ""}`} onClick={() => setAnchor(new Date())}>Today</button>
           </div>
         </div>
@@ -86,21 +88,23 @@ export default function SchedulePage({ anchor, setAnchor, view, setView, onNew, 
       </div>
 
       <div className="sched-body">
-        {view === "month" ? (
-          <MonthGrid
-            anchor={anchor}
-            byDate={byDate}
-            onDay={(day) => { setAnchor(day); setView("day"); }}
-            onOpen={onOpen}
-          />
-        ) : (
-          <TimeGrid
-            days={days}
-            byDate={byDate}
-            onSlot={(date, start) => onNew({ kind: "event", date, start })}
-            onOpen={onOpen}
-          />
-        )}
+        <SwipePager ref={pager} onPage={step}>
+          {view === "month" ? (
+            <MonthGrid
+              anchor={anchor}
+              byDate={byDate}
+              onDay={(day) => { setAnchor(day); setView("day"); }}
+              onOpen={onOpen}
+            />
+          ) : (
+            <TimeGrid
+              days={days}
+              byDate={byDate}
+              onSlot={(date, start) => onNew({ kind: "event", date, start })}
+              onOpen={onOpen}
+            />
+          )}
+        </SwipePager>
       </div>
     </div>
   );

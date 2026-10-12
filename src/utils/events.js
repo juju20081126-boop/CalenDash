@@ -16,7 +16,7 @@ const MAX_SPAN_DAYS = 62;
 
 const dayKey = (date) => format(date, "yyyy-MM-dd");
 
-/** Local store events -> items. */
+/** Local store events -> items (multi-day all-day events repeat on each day). */
 export function normalizeLocalEvents(eventsMap) {
   const items = [];
   for (const [dateKey, list] of Object.entries(eventsMap || {})) {
@@ -24,8 +24,10 @@ export function normalizeLocalEvents(eventsMap) {
       const start = parseTimeString(ev.time);
       const allDay = start == null;
       const duration = Number(ev.duration) > 0 ? Number(ev.duration) : DEFAULT_DURATION;
-      items.push({
-        key: `local:${dateKey}:${index}`,
+      const base = {
+        uid: ev.uid,
+        googleId: ev.googleId,
+        endDate: ev.endDate,
         source: "local",
         calendarId: LOCAL_CALENDAR_ID,
         title: ev.title || "(No title)",
@@ -40,7 +42,16 @@ export function normalizeLocalEvents(eventsMap) {
         readOnly: false,
         dateKey,
         index,
-      });
+      };
+      items.push({ ...base, key: `local:${ev.uid || `${dateKey}:${index}`}` });
+      if (allDay && ev.endDate && ev.endDate > dateKey) {
+        let day = addDays(new Date(`${dateKey}T00:00:00`), 1);
+        const end = new Date(`${ev.endDate}T00:00:00`);
+        for (let n = 1; day < end && n < MAX_SPAN_DAYS; n++) {
+          items.push({ ...base, key: `local:${ev.uid || `${dateKey}:${index}`}:${n}`, date: dayKey(day) });
+          day = addDays(day, 1);
+        }
+      }
     });
   }
   return items;
