@@ -3,44 +3,112 @@
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter/700.css";
 
+/*
+ * Design tokens. Light theme follows the reference: a soft grey page, a pale
+ * frame holding the sidebar, and white cards with hairline borders. Accents
+ * are black pills; color comes from pastel event and status tints.
+ */
 :root {
-  --bg: #f2f2f7;
-  --surface: #ffffff;
-  --surface-solid: #ffffff;
-  --surface-glass: rgba(255, 255, 255, 0.78);
-  --surface-hover: rgba(0, 0, 0, 0.04);
-  --border: rgba(60, 60, 67, 0.08);
-  --separator: rgba(60, 60, 67, 0.12);
-  --text: #1c1c1e;
-  --text-secondary: #8e8e93;
-  --text-tertiary: #aeaeb2;
-  --primary: #007aff;
-  --primary-light: rgba(0, 122, 255, 0.1);
-  --danger: #ff3b30;
-  --danger-light: rgba(255, 59, 48, 0.1);
-  --success: #34c759;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 2px 12px rgba(0, 0, 0, 0.08);
-  --shadow-xl: 0 8px 40px rgba(0, 0, 0, 0.12);
-  --radius: 14px;
-  --radius-sm: 10px;
+  color-scheme: light;
+
+  --page: #dfe0de;
+  --frame: #f5f5f4;
+  --frame-tint: radial-gradient(120% 60% at 0% 0%, rgba(178, 216, 222, 0.45), transparent 60%);
+  --card: #ffffff;
+  --card-2: #fafafa;
+  --fill: #f2f2f1;
+  --fill-strong: #e9e9e8;
+  --line: #ececeb;
+  --line-strong: #e1e1e0;
+  --ink: #131313;
+  --ink-2: #6b6b70;
+  --ink-3: #a3a3a8;
+  --accent: #131313;
+  --on-accent: #ffffff;
+  --focus-ring: rgba(19, 19, 19, 0.16);
+  --weekend: #f8f8f7;
+  --danger: #e5484d;
+  --danger-soft: #fdecec;
+  --ok: #2fa774;
+
+  --yellow: #f4c34f;
+  --purple: #8e6ff0;
+  --teal: #4fcaa0;
+  --blue: #5ab4ef;
+  --orange: #f08b5b;
+  --pink: #ec6f9b;
+
+  --tint-mix: 20%;
+  --tint-base: #ffffff;
+  --tint-ink-mix: 62%;
+  --tint-ink-base: #111111;
+
+  --shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.04);
+  --shadow-md: 0 6px 24px rgba(17, 17, 17, 0.07);
+  --shadow-lg: 0 24px 64px rgba(17, 17, 17, 0.16);
+
+  --r-xl: 28px;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --r-pill: 999px;
+
+  /* Legacy names still used by notes, to-dos, focus mode and the assistant. */
+  --bg: var(--frame);
+  --surface: var(--card);
+  --surface-solid: var(--card);
+  --surface-glass: rgba(255, 255, 255, 0.86);
+  --surface-hover: rgba(0, 0, 0, 0.035);
+  --border: var(--line);
+  --separator: var(--line-strong);
+  --text: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-tertiary: var(--ink-3);
+  --primary: var(--accent);
+  --primary-light: rgba(19, 19, 19, 0.06);
+  --danger-light: var(--danger-soft);
+  --success: var(--ok);
+  --shadow: var(--shadow-sm);
+  --shadow-xl: var(--shadow-lg);
+  --radius: var(--r-md);
+  --radius-sm: var(--r-sm);
   --radius-xs: 7px;
 }
 
 [data-theme="dark"] {
-  --bg: #1c1c1e;
-  --surface: #2c2c2e;
-  --surface-solid: #2c2c2e;
-  --surface-glass: rgba(44, 44, 46, 0.82);
-  --surface-hover: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.08);
-  --separator: rgba(255, 255, 255, 0.12);
-  --text: #f2f2f7;
-  --text-secondary: #aeaeb2;
-  --text-tertiary: #636366;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  --shadow-lg: 0 2px 12px rgba(0, 0, 0, 0.3);
-  --shadow-xl: 0 8px 40px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+
+  --page: #0c0c0d;
+  --frame: #151516;
+  --frame-tint: radial-gradient(120% 60% at 0% 0%, rgba(70, 120, 130, 0.22), transparent 60%);
+  --card: #1c1c1e;
+  --card-2: #202022;
+  --fill: #262628;
+  --fill-strong: #2f2f32;
+  --line: #2a2a2d;
+  --line-strong: #343438;
+  --ink: #f2f2f3;
+  --ink-2: #a1a1a8;
+  --ink-3: #6c6c73;
+  --accent: #f2f2f3;
+  --on-accent: #111111;
+  --focus-ring: rgba(242, 242, 243, 0.22);
+  --weekend: #19191b;
+  --danger: #ff6369;
+  --danger-soft: #3a1d1f;
+
+  --tint-mix: 26%;
+  --tint-base: #1c1c1e;
+  --tint-ink-mix: 55%;
+  --tint-ink-base: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  --surface-glass: rgba(28, 28, 30, 0.9);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --primary-light: rgba(255, 255, 255, 0.08);
 }
 
 * {
@@ -50,36 +118,46 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html, body {
+  height: 100%;
+}
+
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
-  background: var(--bg);
-  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  background: var(--page);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
 }
 
 #root {
   min-height: 100vh;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 0;
 }
 
 button {
   cursor: pointer;
   border: none;
   background: none;
+  color: inherit;
   font-family: inherit;
   font-size: inherit;
 }
 
-input {
+input, select, textarea {
   font-family: inherit;
   font-size: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--primary);
-  color: white;
+  background: var(--ink);
+  color: var(--card);
 }

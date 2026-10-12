@@ -38,3 +38,6 @@ calendash-key.txt
 
 # Unrelated local scratch project
 dog-blog/
+
+# Browser test artifacts
+.playwright-mcp/

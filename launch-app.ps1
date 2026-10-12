@@ -6,6 +6,18 @@ Set-Location $projectDir
 
 Write-Host "Starting CalenDash..." -ForegroundColor Cyan
 
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    Write-Host "CalenDash needs Node.js (free). Install the LTS version from https://nodejs.org and run this again." -ForegroundColor Red
+    Start-Process "https://nodejs.org"
+    exit 1
+}
+
+if (-not (Test-Path (Join-Path $projectDir "node_modules"))) {
+    Write-Host "  First run: installing dependencies. This takes a minute..." -ForegroundColor DarkYellow
+    & npm.cmd install
+    if ($LASTEXITCODE -ne 0) { Write-Host "npm install failed - see the messages above." -ForegroundColor Red; exit 1 }
+}
+
 # Stop a previous instance still holding the port
 Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
     ForEach-Object {

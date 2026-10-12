@@ -1,0 +1,170 @@
+import { useRef, useState } from "react";
+import { formatDistanceToNow } from "date-fns";
+import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus } from "react-icons/lu";
+import { useData } from "../store/dataStore.jsx";
+import { Button, Field, Switch, IconButton, EmptyState } from "./ui.jsx";
+import CalendarConnectForm from "./CalendarConnectForm.jsx";
+
+function Section({ title, desc, children }) {
+  return (
+    <section className="card settings-section">
+      <div className="settings-head">
+        <h2 className="settings-title">{title}</h2>
+        {desc && <p className="settings-desc">{desc}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Two-step destructive button: first click arms it, second click confirms. */
+function ConfirmButton({ label, confirmLabel, onConfirm, icon, variant = "ghost-danger", iconOnly }) {
+  const [armed, setArmed] = useState(false);
+  if (armed) {
+    return (
+      <span className="confirm">
+        <Button variant="danger" size="sm" onClick={() => { setArmed(false); onConfirm(); }}>{confirmLabel}</Button>
+        <Button variant="secondary" size="sm" onClick={() => setArmed(false)}>Cancel</Button>
+      </span>
+    );
+  }
+  if (iconOnly) {
+    return <IconButton label={label} className="icon-btn-sm" onClick={() => setArmed(true)}>{icon}</IconButton>;
+  }
+  return <Button variant={variant} size="sm" icon={icon} onClick={() => setArmed(true)}>{label}</Button>;
+}
+
+function CalendarRow({ cal }) {
+  const { syncing, syncCalendar, patchCalendar, removeCalendar } = useData();
+  const busy = syncing.has(cal.id);
+  return (
+    <li className="cal-row">
+      <span className="cal-dot" style={{ background: cal.color }} />
+      <div className="cal-row-text">
+        <input
+          className="cal-row-name"
+          value={cal.name}
+          aria-label="Calendar name"
+          onChange={(e) => patchCalendar(cal.id, { name: e.target.value })}
+        />
+        <span className={`cal-row-status ${cal.error ? "is-error" : ""}`}>
+          {busy
+            ? "Syncing…"
+            : cal.error
+              ? cal.error
+              : cal.lastSyncedAt
+                ? `Synced ${formatDistanceToNow(new Date(cal.lastSyncedAt), { addSuffix: true })} · ${cal.eventCount ?? 0} events`
+                : "Not synced yet"}
+        </span>
+      </div>
+      <Switch checked={cal.visible !== false} onChange={(v) => patchCalendar(cal.id, { visible: v })} label={`Show ${cal.name}`} />
+      <IconButton label="Sync now" className={`icon-btn-sm ${busy ? "is-spinning" : ""}`} onClick={() => syncCalendar(cal.id)}>
+        <LuRefreshCw />
+      </IconButton>
+      <ConfirmButton iconOnly label="Remove calendar" confirmLabel="Remove" icon={<LuTrash2 />} onConfirm={() => removeCalendar(cal.id)} />
+    </li>
+  );
+}
+
+export default function SettingsPage({ themeMode, onThemeMode }) {
+  const {
+    profile, updateProfile, calendars, prefs, setPref, exportData, importData, eraseAll,
+  } = useData();
+  const fileRef = useRef(null);
+  const [restoreMsg, setRestoreMsg] = useState("");
+  const [adding, setAdding] = useState(calendars.length === 0);
+
+  const onRestore = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => setRestoreMsg(importData(ev.target.result) ? "Backup restored." : "That file isn't a CalenDash backup.");
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="page settings">
+      <div className="page-title-row">
+        <h1 className="page-title">Settings</h1>
+      </div>
+
+      <Section title="Profile" desc="Shown in your greeting and sidebar. Stays on this computer.">
+        <div className="field-row">
+          <Field label="Name">
+            {(id) => <input id={id} className="input" value={profile.name} onChange={(e) => updateProfile({ name: e.target.value })} />}
+          </Field>
+          <Field label="School or workplace" hint="Optional">
+            {(id) => <input id={id} className="input" value={profile.school} onChange={(e) => updateProfile({ school: e.target.value })} />}
+          </Field>
+        </div>
+      </Section>
+
+      <Section
+        title="Connected calendars"
+        desc="Bring in events from Google Calendar, Outlook or Apple Calendar with their private iCal link. They refresh automatically every 30 minutes."
+      >
+        {calendars.length > 0 ? (
+          <ul className="cal-list">
+            {calendars.map((c) => <CalendarRow key={c.id} cal={c} />)}
+          </ul>
+        ) : (
+          !adding && <EmptyState icon={<LuCalendarPlus />} title="No calendars connected" />
+        )}
+        {adding ? (
+          <div className="connect-wrap">
+            <CalendarConnectForm onConnected={() => setAdding(false)} />
+          </div>
+        ) : (
+          <Button variant="secondary" icon={<LuCalendarPlus />} onClick={() => setAdding(true)}>Add a calendar</Button>
+        )}
+        <div className="pref-list">
+          <label className="pref">
+            <span>
+              <span className="pref-title">Show my events</span>
+              <span className="pref-desc">Events you create in CalenDash</span>
+            </span>
+            <Switch checked={prefs.showLocal} onChange={(v) => setPref("showLocal", v)} label="Show my events" />
+          </label>
+          <label className="pref">
+            <span>
+              <span className="pref-title">Show task deadlines</span>
+              <span className="pref-desc">Tasks appear in the all-day row on their due date</span>
+            </span>
+            <Switch checked={prefs.showTasks} onChange={(v) => setPref("showTasks", v)} label="Show task deadlines" />
+          </label>
+        </div>
+      </Section>
+
+      <Section title="Appearance">
+        <div className="segmented" role="tablist" aria-label="Theme">
+          {[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([key, label]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={themeMode === key}
+              className={`segmented-btn ${themeMode === key ? "is-active" : ""}`}
+              onClick={() => onThemeMode(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Your data"
+        desc="CalenDash has no account and no server. Everything is saved in this browser on this computer. Download a backup to move it to another computer."
+      >
+        <div className="data-actions">
+          <Button variant="secondary" icon={<LuDownload />} onClick={exportData}>Download backup</Button>
+          <Button variant="secondary" icon={<LuUpload />} onClick={() => fileRef.current?.click()}>Restore backup</Button>
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={onRestore} />
+          <span className="spacer" />
+          <ConfirmButton label="Erase everything" confirmLabel="Erase all data" icon={<LuTrash2 />} onConfirm={eraseAll} />
+        </div>
+        {restoreMsg && <div className="form-note" role="status">{restoreMsg}</div>}
+      </Section>
+    </div>
+  );
+}
