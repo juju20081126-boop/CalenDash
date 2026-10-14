@@ -41,6 +41,53 @@
   [data-recessed] .frame { transform: scale(0.985); filter: saturate(0.92); }
 }
 
+/* Launch intro (LaunchIntro.jsx): today's date as a calendar tile, once per
+   launch. While it plays the app waits a little closer and softer, then settles
+   into place through the frame's own transition as the tile pulls back. */
+[data-intro] .frame { transform: scale(1.035); filter: blur(6px); }
+html[data-intro] { overflow: hidden; } /* the enlarged frame mustn't add scrollbars */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--wallpaper);
+  background-attachment: fixed;
+}
+.intro-tile {
+  width: 132px;
+  height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 32px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--material-edge), var(--shadow-lg);
+}
+.intro-dow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.intro-day {
+  font-size: 4rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.intro-caption { font-size: 0.9375rem; font-weight: 500; letter-spacing: -0.005em; color: var(--ink-2); }
+
 .main {
   flex: 1;
   min-width: 0;
@@ -1557,6 +1604,7 @@ select.input { cursor: pointer; }
   .now-dot::after { animation: none; opacity: 0; }
   .frame { transition: filter 0.2s ease; }
   [data-recessed] .frame { transform: none; }
+  [data-intro] .frame { transform: none; filter: none; }
   *:active { transform: none !important; }
 }
 

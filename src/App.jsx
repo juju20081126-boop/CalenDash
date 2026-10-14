@@ -11,6 +11,7 @@ import PageHeader from "./components/PageHeader.jsx";
 import EditorModal from "./components/EditorModal.jsx";
 import EventDetails from "./components/EventDetails.jsx";
 import { Modal } from "./components/ui.jsx";
+import LaunchIntro from "./components/LaunchIntro.jsx";
 import "./App.css";
 import "./styles/app.css";
 
@@ -298,6 +299,7 @@ export default function App() {
       <DataProvider>
         <Root />
       </DataProvider>
+      <LaunchIntro />
     </MotionConfig>
   );
 }

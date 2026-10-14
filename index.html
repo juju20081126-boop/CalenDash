@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CalenDash — Calendar & Tasks</title>
+    <script>
+      // Apply the saved theme before anything draws, so dark mode never flashes light at launch.
+      try {
+        var mode = localStorage.getItem("theme");
+        if (mode === "dark" || ((!mode || mode === "system") && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
