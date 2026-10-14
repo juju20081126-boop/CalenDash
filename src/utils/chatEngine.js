@@ -1,7 +1,13 @@
 import { format, addDays, startOfDay, parseISO } from "date-fns";
 import { stripMarkdown } from "./stripMarkdown.js";
+import { TOOLS, checkTool } from "./assistantTools.js";
+import { isTaskDone } from "./events.js";
 
 const API_KEY_STORAGE = "calendash-openai-key";
+const MODEL_STORAGE = "calendash-ai-model";
+
+/** Used until a model is chosen in the chat settings. */
+export const DEFAULT_MODELS = { openai: "gpt-4o-mini", github: "gpt-4o" };
 
 export function getApiKey() {
   return localStorage.getItem(API_KEY_STORAGE) || "";
@@ -25,193 +31,57 @@ export function getProvider() {
   return isGitHubPAT(key) ? "github" : "openai";
 }
 
-/* ── Tool definitions for AI function calling ── */
-
-export const TOOLS = [
-  {
-    type: "function",
-    function: {
-      name: "add_task",
-      description: "Add a new academic task/assignment",
-      parameters: {
-        type: "object",
-        properties: {
-          title: { type: "string", description: "Task title" },
-          due: { type: "string", description: "Due date in ISO format (e.g. 2026-06-15T23:55:00)" },
-          class: { type: "string", description: "Class name (e.g. 11-4-Phys-A.Chiang)" },
-          classColor: { type: "string", description: "Hex color for the class (e.g. #2563eb)" },
-          type: { type: "string", enum: ["Formative", "Summative"], description: "Assessment type" },
-          subtype: { type: "string", description: "Subtype (e.g. Homework, Test, Essay)" },
-        },
-        required: ["title", "due"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "delete_task",
-      description: "Delete a task by its ID number",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "number", description: "The task ID to delete" },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "mark_task_status",
-      description: "Update a task's status (e.g. mark as submitted, not assessed yet, etc.)",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "number", description: "The task ID" },
-          status: { type: "string", description: "New status: Submitted, Not Assessed Yet, Not Submitted, or empty string to reset" },
-        },
-        required: ["id", "status"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "add_event",
-      description: "Add a calendar event on a specific date",
-      parameters: {
-        type: "object",
-        properties: {
-          date: { type: "string", description: "Date in YYYY-MM-DD format (e.g. 2026-06-15)" },
-          title: { type: "string", description: "Event title" },
-          time: { type: "string", description: "Time string (e.g. 10:25 AM)" },
-          color: { type: "string", description: "Hex color for the event dot" },
-        },
-        required: ["date", "title"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "delete_event",
-      description: "Delete a calendar event by date and index",
-      parameters: {
-        type: "object",
-        properties: {
-          date: { type: "string", description: "Date in YYYY-MM-DD format" },
-          index: { type: "number", description: "Index of the event on that date (0-based)" },
-        },
-        required: ["date", "index"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "add_todo",
-      description: "Add a personal to-do item for a specific date",
-      parameters: {
-        type: "object",
-        properties: {
-          date: { type: "string", description: "Date in YYYY-MM-DD format" },
-          text: { type: "string", description: "Todo text" },
-        },
-        required: ["date", "text"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "toggle_todo",
-      description: "Toggle a todo item between done and not done",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "The todo's unique ID" },
-        },
-        required: ["id"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "delete_todo",
-      description: "Delete a todo item by its ID",
-      parameters: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "The todo's unique ID" },
-        },
-        required: ["id"],
-      },
-    },
-  },
-];
-
-/* ── Build context snapshot for the AI ── */
-
-function buildContext(data) {
-  const tasks = (data.tasks || []).map((t) => ({
-    id: t.id,
-    title: t.title,
-    due: t.due,
-    class: t.class ? t.class.split(" (")[0] : t.class,
-    type: t.type,
-    status: t.status || "not started",
-    overdue: t.overdue,
-    soon: t.soon,
-  }));
-  const events = Object.entries(data.events || {}).flatMap(([date, items]) =>
-    items.map((e, i) => ({ index: i, date, title: e.title, time: e.time }))
-  );
-  return {
-    student: profile.name,
-    grade: profile.grade,
-    school: profile.school,
-    tasks,
-    events,
-    classes: (data.classes || []).map((c) => c.name.split(" (")[0]),
-    emails: (data.gmail || []).map((m) => ({ from: m.from, subject: m.subject })),
-    todos: (data.todos || []).map((t) => ({ id: t.id, date: t.date, text: t.text, done: t.done })),
-  };
+/** The model chosen in settings, or the provider's default. */
+export function getModel(provider = getProvider()) {
+  return localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODELS[provider] || DEFAULT_MODELS.openai;
 }
 
-/* ─── Tool executor ─── */
+/** Saves the model name; an empty value goes back to the default. */
+export function setModel(name) {
+  const v = (name || "").trim();
+  if (v) localStorage.setItem(MODEL_STORAGE, v);
+  else localStorage.removeItem(MODEL_STORAGE);
+}
 
-export function executeTool(name, args, store) {
-  switch (name) {
-    case "add_task":
-      store.addTask(args);
-      return `Task added: "${args.title}" due ${args.due}`;
-    case "delete_task":
-      store.deleteTask(args.id);
-      return `Task ${args.id} deleted`;
-    case "mark_task_status":
-      store.updateTask(args.id, { status: args.status });
-      return `Task ${args.id} status set to "${args.status}"`;
-    case "add_event":
-      store.addEvent(args.date, { title: args.title, time: args.time || "All day", color: args.color || "#007aff" });
-      return `Event added: "${args.title}" on ${args.date}`;
-    case "delete_event":
-      store.deleteEvent(args.date, args.index);
-      return `Event deleted on ${args.date} at index ${args.index}`;
-    case "add_todo":
-      store.addTodo(args.date, args.text);
-      return `Todo added: "${args.text}" on ${args.date}`;
-    case "toggle_todo":
-      store.toggleTodo(args.id);
-      return `Todo ${args.id} toggled`;
-    case "delete_todo":
-      store.deleteTodo(args.id);
-      return `Todo ${args.id} deleted`;
-    default:
-      return `Unknown tool: ${name}`;
-  }
+export function getSavedModel() {
+  return localStorage.getItem(MODEL_STORAGE) || "";
+}
+
+/* ── Context snapshot for the AI ── */
+
+const CONTEXT_PAST_DAYS = 7;
+const CONTEXT_FUTURE_DAYS = 60;
+const CONTEXT_MAX_EVENTS = 200;
+
+function buildContext(data) {
+  const today = startOfDay(new Date());
+  const fromKey = format(addDays(today, -CONTEXT_PAST_DAYS), "yyyy-MM-dd");
+  const toKey = format(addDays(today, CONTEXT_FUTURE_DAYS), "yyyy-MM-dd");
+  const tasks = (data.tasks || []).map((t) => ({
+    id: String(t.id),
+    title: t.title,
+    due: t.due,
+    class: t.class || undefined,
+    done: isTaskDone(t),
+    overdue: !!t.overdue,
+  }));
+  // Only events stored in CalenDash (local and Google) can be changed; a window keeps the prompt small.
+  const events = Object.entries(data.events || {})
+    .filter(([date]) => date >= fromKey && date <= toKey)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([date, items]) => items.map((e) => ({
+      uid: e.uid, date, title: e.title, time: e.time, duration_minutes: e.duration, location: e.location || undefined,
+    })))
+    .slice(0, CONTEXT_MAX_EVENTS);
+  return {
+    name: data.profile?.name || undefined,
+    school: data.profile?.school || undefined,
+    classes: (data.classes || []).map((c) => c.name),
+    tasks,
+    events,
+    todos: (data.todos || []).map((t) => ({ id: String(t.id), date: t.date, text: t.text, done: !!t.done })),
+    emails: (data.gmail || []).map((m) => ({ from: m.from, subject: m.subject })),
+  };
 }
 
 /* ─── AI call with tool support ─── */
@@ -228,6 +98,33 @@ async function apiFetch(url, body, signal) {
   return res;
 }
 
+/** Turns the model's tool calls into proposals the user confirms. Nothing is run here. */
+export function toProposals(toolCalls, store) {
+  return (toolCalls || []).map((call, i) => {
+    const name = call.function?.name || "";
+    let args;
+    try {
+      args = JSON.parse(call.function?.arguments || "{}");
+    } catch {
+      return { id: call.id || String(i), name, args: null, ok: false, error: "The request was malformed." };
+    }
+    const checked = checkTool(name, args, store);
+    return {
+      id: call.id || String(i),
+      name,
+      args,
+      ok: checked.ok,
+      summary: checked.summary,
+      destructive: checked.destructive,
+      error: checked.error,
+    };
+  });
+}
+
+/**
+ * Asks the model. Returns { text, proposals } where proposals are changes
+ * waiting for the user's confirmation, or { error }.
+ */
 export async function askAI(messages, store) {
   const apiKey = getApiKey();
   if (!apiKey) return { error: "No API key found. Add one in settings." };
@@ -237,37 +134,40 @@ export async function askAI(messages, store) {
 
   const data = store || {};
   const ctx = buildContext(data);
-  const now = new Date().toLocaleString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
-  });
+  const now = new Date();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  const systemPrompt = `You are Copilot, an admin assistant for ${profile.name}'s academic planner.
-Today is ${now}.
+  const systemPrompt = `You are Copilot, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
+Right now it is ${format(now, "EEEE, yyyy-MM-dd, h:mm a")} (${zone}).
 
 Current data: ${JSON.stringify(ctx)}
 
 Rules:
 - Be concise. No markdown, no bold, no symbols, no italics.
 - For lists, use simple dashes.
-- If the user asks to add or change something, say what you would do and ask for confirmation.
+- To add, change, complete or delete tasks, events or to-dos, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes.
+- Use ids and uids exactly as they appear in the data. Work out dates like "Friday" from today's date; "Friday" means the next one coming up.
+- If a request is unclear (which task? what day?), ask a short question instead of guessing.
 - Do not mention that you are an AI.`;
 
-  const isGitHub = isGitHubPAT(apiKey);
-  const url = isGitHub
+  const provider = isGitHubPAT(apiKey) ? "github" : "openai";
+  const url = provider === "github"
     ? "https://models.inference.ai.azure.com/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
 
   const history = [];
   const recent = messages.slice(-12);
   for (const m of recent) {
-    history.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.text });
+    history.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.historyText ?? m.text });
   }
 
   const requestBody = {
-    model: isGitHub ? "gpt-4o" : "gpt-4o-mini",
+    model: getModel(provider),
     messages: [{ role: "system", content: systemPrompt }, ...history],
+    tools: TOOLS,
+    tool_choice: "auto",
     max_tokens: 600,
-    temperature: 0.7,
+    temperature: 0.3,
   };
 
   try {
@@ -277,15 +177,21 @@ Rules:
     if (!res.ok) {
       const err = await res.text();
       if (res.status === 401 || res.status === 403) {
-        if (isGitHub) return { error: "GitHub PAT needs `models:read` scope. Create a new fine-grained PAT at github.com/settings/tokens" };
+        if (provider === "github") return { error: "GitHub PAT needs `models:read` scope. Create a new fine-grained PAT at github.com/settings/tokens" };
         return { error: "Invalid API key" };
+      }
+      if (res.status === 404 || /model/i.test(err)) {
+        return { error: `The model "${requestBody.model}" isn't available with this key. Change it in Copilot settings.` };
       }
       return { error: `API error ${res.status}: ${err.slice(0, 100)}` };
     }
 
     const body = await res.json();
-    const msg = body.choices[0].message;
-    return { text: stripMarkdown(msg.content.trim()) };
+    const msg = body.choices?.[0]?.message || {};
+    return {
+      text: stripMarkdown((msg.content || "").trim()),
+      proposals: toProposals(msg.tool_calls, data),
+    };
   } catch (e) {
     clearTimeout(timer);
     if (e.name === "AbortError") {
@@ -301,7 +207,6 @@ import tasksData from "../data/tasks.json";
 import eventsData from "../data/events.json";
 import classesData from "../data/classes.json";
 import gmailData from "../data/gmail.json";
-import profile from "../data/profile.json";
 
 const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
 const MONTHS_SHORT = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";

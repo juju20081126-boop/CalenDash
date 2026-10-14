@@ -8,7 +8,7 @@
 .error-boundary { padding: 40px; text-align: center; max-width: 480px; margin: 80px auto; }
 .error-boundary h2 { font-size: 1.4rem; margin-bottom: 12px; }
 .error-boundary pre { background: var(--surface); padding: 16px; border-radius: 8px; font-size: 0.85rem; text-align: left; overflow-x: auto; margin-bottom: 16px; color: var(--text-secondary); }
-.error-boundary button { padding: 10px 24px; border-radius: 8px; border: none; background: var(--primary); color: #fff; cursor: pointer; }
+.error-boundary button { padding: 10px 24px; border-radius: 8px; border: none; background: var(--primary); color: var(--on-accent); cursor: pointer; }
 .error-boundary button:hover { opacity: 0.85; }
 
 /* ?�?�?� ChatBot ?�?�?� */
@@ -167,7 +167,7 @@
   padding: 8px;
   border-radius: 8px;
   background: var(--primary);
-  color: white;
+  color: var(--on-accent);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -256,7 +256,7 @@
 
 .chat-bubble-user {
   background: var(--primary);
-  color: white;
+  color: var(--on-accent);
   border-radius: 14px 14px 4px 14px;
   padding: 10px 14px;
 }
@@ -280,6 +280,87 @@
 .chat-bubble-text {
   padding: 2px 14px 6px;
   white-space: pre-wrap;
+}
+
+.chat-proposal {
+  margin: 2px 10px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.chat-proposal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-proposal-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.chat-proposal-item svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
+.chat-proposal-item.is-destructive svg {
+  color: var(--danger);
+}
+
+.chat-proposal-item.is-invalid {
+  color: var(--text-secondary);
+}
+
+.chat-proposal-item.is-invalid svg {
+  color: var(--text-tertiary);
+}
+
+.chat-proposal-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chat-proposal-confirm,
+.chat-proposal-cancel {
+  flex: 1;
+  padding: 7px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.chat-proposal-confirm {
+  background: var(--primary);
+  color: var(--on-accent);
+}
+
+.chat-proposal-confirm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chat-proposal-cancel {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.chat-proposal-status {
+  margin-top: 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .chat-line {
@@ -332,7 +413,8 @@
 
 .chat-bubble-user .chat-bubble-time {
   text-align: right;
-  color: rgba(255,255,255,0.55);
+  color: var(--on-accent);
+  opacity: 0.55;
   padding: 4px 0 0;
 }
 
@@ -476,7 +558,7 @@
   border: 1px solid var(--border);
   transition: all 0.12s;
 }
-.focus-mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.focus-mode-btn.active { background: var(--primary); color: var(--on-accent); border-color: var(--primary); }
 .focus-timer-wrap { position: relative; width: 200px; height: 200px; margin: 0 auto 20px; }
 .focus-ring { position: absolute; inset: 0; }
 .focus-time {
@@ -494,7 +576,7 @@
   border: 1px solid var(--border); transition: all 0.12s;
 }
 .focus-action-btn:hover { background: var(--surface-hover); }
-.focus-action-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.focus-action-btn.primary { background: var(--primary); color: var(--on-accent); border-color: var(--primary); }
 .focus-action-btn.primary:hover { opacity: 0.9; }
 
 /* ?�?�?� NotesPage – Three-Panel Apple Notes ?�?�?� */
@@ -567,7 +649,7 @@
 
 .notes-folder-btn.active {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .notes-folder-icon {
@@ -688,7 +770,7 @@
   border-radius: 8px;
   border: none;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 1.1rem;
   cursor: pointer;
   display: flex;

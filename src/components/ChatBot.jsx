@@ -5,8 +5,13 @@ import {
   IoChatbubbleEllipses, IoClose, IoSend, IoSparkles,
   IoSettings, IoKey, IoPerson, IoTrashOutline,
   IoCalendar, IoPencil, IoMail, IoAlbums, IoHelpCircle,
+  IoCheckmarkCircle, IoCloseCircle, IoAlertCircle, IoHardwareChip,
 } from "react-icons/io5";
-import { processQuery, askAI, getApiKey, setApiKey, clearApiKey, getProvider } from "../utils/chatEngine.js";
+import {
+  processQuery, askAI, getApiKey, setApiKey, clearApiKey, getProvider,
+  getModel, getSavedModel, setModel, DEFAULT_MODELS,
+} from "../utils/chatEngine.js";
+import { executeTool } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
 
 const QUICK_CHIPS = [
@@ -26,6 +31,7 @@ const TYPE_META = {
   classes: { icon: <IoAlbums />,     label: "Classes", color: "#af52de" },
   gmail:   { icon: <IoMail />,       label: "Gmail",   color: "#ff9500" },
   summary: { icon: <IoSparkles />,   label: "Summary", color: "#5856d6" },
+  proposal: { icon: <IoCheckmarkCircle />, label: "Confirm changes", color: "#007aff" },
   help:    { icon: <IoHelpCircle />, label: "Help",    color: "#8e8e93" },
   unknown: { icon: <IoSparkles />,   label: null,      color: "#8e8e93" },
 };
@@ -61,6 +67,40 @@ function renderBubbleText(text) {
   });
 }
 
+/** Proposed changes from the assistant. Nothing happens until Confirm is clicked. */
+function ProposalCard({ message, onConfirm, onCancel }) {
+  const valid = message.proposals.filter((p) => p.ok);
+  const pending = message.status === "pending";
+  return (
+    <div className="chat-proposal">
+      <ul className="chat-proposal-list">
+        {message.proposals.map((p) => (
+          <li key={p.id} className={`chat-proposal-item ${p.ok ? "" : "is-invalid"} ${p.destructive ? "is-destructive" : ""}`}>
+            {p.ok ? (p.destructive ? <IoAlertCircle /> : <IoCheckmarkCircle />) : <IoCloseCircle />}
+            <span>{p.ok ? p.summary : p.error}</span>
+          </li>
+        ))}
+      </ul>
+      {pending ? (
+        <div className="chat-proposal-actions">
+          <button type="button" className="chat-proposal-confirm" onClick={onConfirm} disabled={valid.length === 0}>
+            Confirm
+          </button>
+          <button type="button" className="chat-proposal-cancel" onClick={onCancel}>Cancel</button>
+        </div>
+      ) : (
+        <div className="chat-proposal-status">{message.status === "confirmed" ? "Confirmed" : "Cancelled, nothing changed"}</div>
+      )}
+    </div>
+  );
+}
+
+/** What the model sees about a proposal in later turns. */
+function proposalHistory(text, proposals) {
+  const lines = proposals.map((p) => `- ${p.ok ? p.summary : p.error}`).join("\n");
+  return `${text ? `${text}\n` : ""}Proposed changes (waiting for the user to confirm):\n${lines}`;
+}
+
 export default function ChatBot() {
   const store = useData();
   const [open, setOpen] = useState(false);
@@ -71,6 +111,7 @@ export default function ChatBot() {
   const [typing, setTyping] = useState(false);
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [keyInput, setKeyInput] = useState(getApiKey());
+  const [modelInput, setModelInput] = useState(getSavedModel());
   const [aiMode, setAiMode] = useState(!!getApiKey());
   const [provider, setProvider] = useState(getProvider());
   const [keyError, setKeyError] = useState("");
@@ -93,6 +134,9 @@ export default function ChatBot() {
     const id = ++msgId.current;
     setMessages((prev) => [...prev, { ...msg, id, time: new Date() }]);
   };
+  const patchMessage = (id, patch) => {
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  };
 
   const handleSend = async (text) => {
     const q = (text || input).trim();
@@ -107,8 +151,14 @@ export default function ChatBot() {
       setTyping(false);
       if (result?.error) {
         addMessage({ role: "assistant", text: result.error, type: "unknown" });
+      } else if (result.proposals?.length) {
+        const intro = result.text || "Here's what I'll change. Nothing happens until you confirm.";
+        addMessage({
+          role: "assistant", type: "proposal", status: "pending", text: intro,
+          proposals: result.proposals, historyText: proposalHistory(result.text, result.proposals),
+        });
       } else {
-        addMessage({ role: "assistant", text: result.text, type: "ai" });
+        addMessage({ role: "assistant", text: result.text || "Sorry, I didn't get that. Could you rephrase?", type: "ai" });
       }
     } else {
       setTimeout(() => {
@@ -117,6 +167,21 @@ export default function ChatBot() {
         addMessage({ role: "assistant", text: result.message, type: result.type });
       }, LOCAL_REPLY_DELAY_MS);
     }
+  };
+
+  const confirmProposal = (message) => {
+    if (message.status !== "pending") return;
+    // Re-checked against the data as it is now, in case it changed since the card appeared.
+    const results = message.proposals.filter((p) => p.ok).map((p) => executeTool(p.name, p.args, store));
+    patchMessage(message.id, { status: "confirmed" });
+    const lines = results.map((r) => (r.ok ? r.message : r.error));
+    addMessage({ role: "assistant", type: "ai", text: lines.join("\n"), historyText: `The user confirmed. Result:\n${lines.join("\n")}` });
+  };
+
+  const cancelProposal = (message) => {
+    if (message.status !== "pending") return;
+    patchMessage(message.id, { status: "cancelled" });
+    addMessage({ role: "assistant", type: "ai", text: "Okay, I didn't change anything.", historyText: "The user cancelled. Nothing was changed." });
   };
 
   const handleKey = (e) => {
@@ -130,12 +195,13 @@ export default function ChatBot() {
     const k = keyInput.trim();
     if (!k) { setKeyError("Enter a key"); return; }
     setApiKey(k);
+    setModel(modelInput);
     setAiMode(true);
     setProvider(getProvider());
     setShowKeyInput(false);
     setKeyError("");
     const prov = getProvider() === "github" ? "GitHub" : "OpenAI";
-    addMessage({ role: "assistant", text: `${prov} connected! I will now use AI to answer your questions.`, type: "help" });
+    addMessage({ role: "assistant", text: `${prov} connected (model ${getModel()}). I can answer questions and, once you confirm, add or change tasks, events and to-dos.`, type: "help" });
   };
 
   const removeKey = () => {
@@ -149,7 +215,7 @@ export default function ChatBot() {
 
   const clearChat = () => {
     setMessages([
-      { role: "assistant", text: "Chat cleared. Copilot is ready.", type: "help", time: new Date() },
+      { role: "assistant", text: "Chat cleared. Copilot is ready.", type: "help", time: new Date(), id: ++msgId.current },
     ]);
   };
 
@@ -190,7 +256,7 @@ export default function ChatBot() {
               <div className="chat-head-info">
                 <div className="chat-head-name">Copilot</div>
                 <div className="chat-head-status">
-                  {aiMode ? `Connected via ${provider === "github" ? "GitHub Models" : "OpenAI"}` : "AI off — enter a key in settings"}
+                  {aiMode ? `${provider === "github" ? "GitHub Models" : "OpenAI"} · ${getModel(provider)}` : "AI off — enter a key in settings"}
                 </div>
               </div>
               <div className="chat-head-right">
@@ -231,6 +297,15 @@ export default function ChatBot() {
                       placeholder="sk-... or github_pat_..."
                       value={keyInput}
                       onChange={(e) => { setKeyInput(e.target.value); setKeyError(""); }}
+                    />
+                    <div className="chat-key-lbl">
+                      <IoHardwareChip /> Model
+                    </div>
+                    <input
+                      className="chat-key-input"
+                      placeholder={`Default: ${DEFAULT_MODELS[getProvider() || "openai"]}`}
+                      value={modelInput}
+                      onChange={(e) => setModelInput(e.target.value)}
                     />
                     {keyError && <div className="chat-key-error">{keyError}</div>}
                     <div className="chat-key-actions">
@@ -281,6 +356,13 @@ export default function ChatBot() {
                       <div className="chat-bubble-text">
                         {renderBubbleText(m.text)}
                       </div>
+                      {m.type === "proposal" && (
+                        <ProposalCard
+                          message={m}
+                          onConfirm={() => confirmProposal(m)}
+                          onCancel={() => cancelProposal(m)}
+                        />
+                      )}
                       <div className="chat-bubble-time">
                         {formatTime(m.time)}
                       </div>

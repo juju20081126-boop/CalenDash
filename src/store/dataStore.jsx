@@ -329,6 +329,13 @@ export function DataProvider({ children }) {
     }));
   }, [update]);
 
+  const updateTodo = useCallback((id, patch) => {
+    update((d) => ({
+      ...d,
+      todos: (d.todos || []).map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+  }, [update]);
+
   const deleteTodo = useCallback((id) => {
     update((d) => ({ ...d, todos: (d.todos || []).filter((t) => t.id !== id) }));
   }, [update]);
@@ -719,7 +726,7 @@ export function DataProvider({ children }) {
     addTask, updateTask, deleteTask, toggleTaskDone,
     addEvent, updateEvent, deleteEvent,
     addClass, updateClass, deleteClass,
-    addTodo, toggleTodo, deleteTodo, reorderTodos,
+    addTodo, toggleTodo, updateTodo, deleteTodo, reorderTodos,
     addNote, deleteNote, updateNote,
     createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
     connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
@@ -730,7 +737,7 @@ export function DataProvider({ children }) {
       addTask, updateTask, deleteTask, toggleTaskDone,
       addEvent, updateEvent, deleteEvent,
       addClass, updateClass, deleteClass,
-      addTodo, toggleTodo, deleteTodo, reorderTodos,
+      addTodo, toggleTodo, updateTodo, deleteTodo, reorderTodos,
       addNote, deleteNote, updateNote,
       createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
       connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
