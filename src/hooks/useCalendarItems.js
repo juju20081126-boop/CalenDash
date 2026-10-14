@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import {
   normalizeLocalEvents, normalizeSyncedEvents, normalizeTasks, groupByDate,
   LOCAL_CALENDAR_ID, TASKS_CALENDAR_ID,

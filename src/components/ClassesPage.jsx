@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuPlus, LuTrash2, LuBookOpen, LuExternalLink } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { isTaskDone } from "../utils/events.js";
 import { Button, ColorPicker, EmptyState, ConfirmButton } from "./ui.jsx";
 import { Reveal } from "./Reveal.jsx";

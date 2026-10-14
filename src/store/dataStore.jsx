@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { DataContext } from "./useData.js";
 import { addDays } from "date-fns";
 import { buildSampleData } from "../utils/sampleData.js";
 import { parseIcs, normalizeFeedUrl } from "../utils/ics.js";
@@ -169,8 +170,6 @@ function markPushed(d, uid, rev, saved) {
   list[hit.index] = ev;
   return { ...d, events: { ...d.events, [hit.dateKey]: list } };
 }
-
-const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
   const [data, setData] = useState(load);
@@ -739,10 +738,4 @@ export function DataProvider({ children }) {
       google, connectGoogle, disconnectGoogle, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
-}
-
-export function useData() {
-  const ctx = useContext(DataContext);
-  if (!ctx) throw new Error("useData must be used inside DataProvider");
-  return ctx;
 }

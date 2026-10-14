@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus, LuCircleCheck, LuCopy, LuUnplug } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton } from "./ui.jsx";
 import { Reveal, Unfold } from "./Reveal.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";

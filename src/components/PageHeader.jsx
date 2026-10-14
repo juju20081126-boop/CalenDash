@@ -1,6 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import { LuChevronRight, LuRefreshCw, LuSun, LuMoon, LuPlus, LuMenu } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { IconButton } from "./ui.jsx";
 import { BlurSwap } from "./Reveal.jsx";
 import { PAGE_META } from "../navigation.jsx";

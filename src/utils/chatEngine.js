@@ -27,7 +27,7 @@ export function getProvider() {
 
 /* ── Tool definitions for AI function calling ── */
 
-const TOOLS = [
+export const TOOLS = [
   {
     type: "function",
     function: {
@@ -183,7 +183,7 @@ function buildContext(data) {
 
 /* ─── Tool executor ─── */
 
-function executeTool(name, args, store) {
+export function executeTool(name, args, store) {
   switch (name) {
     case "add_task":
       store.addTask(args);
@@ -225,11 +225,6 @@ async function apiFetch(url, body, signal) {
     body: JSON.stringify(body),
     signal,
   });
-  return res;
-}
-
-async function tryFetch(url, body, signal) {
-  const res = await apiFetch(url, { ...body, tools: undefined, tool_choice: undefined }, signal);
   return res;
 }
 
@@ -369,7 +364,6 @@ function fmtTaskList(list) {
 
 export function processQuery(text) {
   const tokens = tokenize(text);
-  const lower = text.toLowerCase();
 
   if (matchAny(tokens, ["hi", "hello", "hey", "help"])) {
     return {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuArrowRight, LuCheck, LuSparkles, LuFileText } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { Button, Field, Logo } from "./ui.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
 import { SPRING } from "../utils/motion.js";

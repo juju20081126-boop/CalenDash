@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { LuTimer, LuKeyboard, LuPanelLeft } from "react-icons/lu";
 import { NAV, PAGE_META } from "../navigation.jsx";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { Avatar, Logo } from "./ui.jsx";
 import { SPRING } from "../utils/motion.js";
 

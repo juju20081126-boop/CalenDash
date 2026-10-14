@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, startOfDay, addDays, isToday, isTomorrow, isYesterday } from "date-fns";
 import { LuSearch, LuPlus, LuCheck, LuTrash2, LuChevronUp, LuChevronDown, LuSquareCheckBig } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { SPRING_SNAPPY, BLUR_SWAP, haptic } from "../utils/motion.js";
 import { Button, Chip, EmptyState, IconButton } from "./ui.jsx";
 import { Unfold } from "./Reveal.jsx";

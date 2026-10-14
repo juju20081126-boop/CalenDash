@@ -1,11 +1,11 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   IoAdd, IoTrash, IoTrashBin, IoArrowUndo, IoPin, IoSearch,
   IoDocumentText, IoChevronBack, IoClose,
 } from "react-icons/io5";
 import { format, formatDistanceToNow } from "date-fns";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 
 function stripHtml(html) {
   const tmp = document.createElement("div");
@@ -88,7 +88,6 @@ export default function NotesPage() {
   const editorRef = useRef(null);
   const titleRef = useRef(null);
   const saveTimer = useRef(null);
-  const [isNewNote, setIsNewNote] = useState(false);
 
   const filteredNotes = useMemo(() => {
     let list = notes.filter((n) => n.folder === activeFolder);
@@ -114,22 +113,16 @@ export default function NotesPage() {
     [notes, selectedNoteId]
   );
 
-  useEffect(() => {
-    if (!selectedNote) {
-      setSelectedNoteId(null);
-      setIsNewNote(false);
-    }
-  }, [selectedNote]);
-
-  useEffect(() => {
+  const openFolder = useCallback((folder) => {
+    setShowSidebar(false);
+    if (folder === activeFolder) return;
+    setActiveFolder(folder);
     setSelectedNoteId(null);
-    setIsNewNote(false);
     setSearchQuery("");
   }, [activeFolder]);
 
   const handleSelect = useCallback((id) => {
     setSelectedNoteId(id);
-    setIsNewNote(false);
     setShowSidebar(false);
   }, []);
 
@@ -137,18 +130,8 @@ export default function NotesPage() {
     const id = crypto.randomUUID();
     createNote({ id, title: "", content: "" });
     setSelectedNoteId(id);
-    setIsNewNote(true);
     setShowSidebar(false);
   }, [createNote]);
-
-  useEffect(() => {
-    if (isNewNote && selectedNoteId) {
-      const fresh = notes.find((n) => n.id === selectedNoteId);
-      if (fresh) {
-        setIsNewNote(false);
-      }
-    }
-  }, [notes, selectedNoteId, isNewNote]);
 
   const scheduleSave = useCallback((id, fields) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -203,11 +186,11 @@ export default function NotesPage() {
   }, [notes, hardDeleteNote]);
 
   const handleKeyDown = useCallback((e) => {
-    if (e.key === "Escape" && !isNewNote) {
+    if (e.key === "Escape") {
       if (editorRef.current) editorRef.current.blur();
       if (titleRef.current) titleRef.current.blur();
     }
-  }, [isNewNote]);
+  }, []);
 
   return (
     <div className="notes-page">
@@ -231,7 +214,7 @@ export default function NotesPage() {
           <div className="notes-sidebar-folders">
             <button
               className={`notes-folder-btn ${activeFolder === "notes" ? "active" : ""}`}
-              onClick={() => { setActiveFolder("notes"); setShowSidebar(false); }}
+              onClick={() => openFolder("notes")}
             >
               <IoDocumentText className="notes-folder-icon" />
               <span>All Notes</span>
@@ -239,7 +222,7 @@ export default function NotesPage() {
             </button>
             <button
               className={`notes-folder-btn ${activeFolder === "recentlyDeleted" ? "active" : ""}`}
-              onClick={() => { setActiveFolder("recentlyDeleted"); setShowSidebar(false); }}
+              onClick={() => openFolder("recentlyDeleted")}
             >
               <IoTrashBin className="notes-folder-icon" />
               <span>Recently Deleted</span>
@@ -311,7 +294,7 @@ export default function NotesPage() {
           {selectedNote ? (
             <div className="notes-editor-inner">
               <div className="notes-editor-toolbar">
-                <button className="notes-editor-back" onClick={() => { setSelectedNoteId(null); setIsNewNote(false); }}>
+                <button className="notes-editor-back" onClick={() => setSelectedNoteId(null)}>
                   <IoChevronBack /> Notes
                 </button>
                 <div className="notes-editor-format-group">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuLink, LuChevronDown } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { Button, Field, ColorPicker, Segmented } from "./ui.jsx";
 import { Reveal } from "./Reveal.jsx";
 import { PALETTE } from "../utils/colors.js";

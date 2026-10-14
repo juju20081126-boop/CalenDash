@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { LuTrash2 } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { Modal, Button, Field, ColorPicker, Switch, Segmented } from "./ui.jsx";
 import { Reveal } from "./Reveal.jsx";
 import { SPRING } from "../utils/motion.js";

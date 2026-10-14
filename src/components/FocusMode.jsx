@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { IoPlay, IoPause, IoRefresh, IoClose, IoTime } from "react-icons/io5";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 
 const MODES = [
   { key: "pomodoro", label: "Pomodoro", secs: 1500 },
@@ -20,13 +20,15 @@ export default function FocusMode({ onClose }) {
   const [seconds, setSeconds] = useState(
     focusMode.active ? (focusMode.seconds ?? 1500) : (MODES.find((m) => m.key === (focusMode.mode || "pomodoro"))?.secs ?? 1500)
   );
-  const [running, setRunning] = useState(focusMode.active || false);
+  const [started, setStarted] = useState(focusMode.active || false);
+  // The timer stops on its own at 00:00; no extra state to keep in step.
+  const running = started && seconds > 0;
   const intervalRef = useRef(null);
-  const latestRef = useRef({ mode: focusMode.mode || "pomodoro", seconds: focusMode.active ? (focusMode.seconds ?? 1500) : 1500, running: focusMode.active || false });
+  const latestRef = useRef({ active: running, mode, seconds });
 
   const currentMode = MODES.find((m) => m.key === mode) || MODES[0];
 
-  useEffect(() => { latestRef.current = { mode, seconds, running }; });
+  useEffect(() => { latestRef.current = { active: running, mode, seconds }; });
 
   useEffect(() => {
     if (running) {
@@ -37,22 +39,13 @@ export default function FocusMode({ onClose }) {
     return () => clearInterval(intervalRef.current);
   }, [running]);
 
-  useEffect(() => {
-    if (running && seconds <= 0) {
-      setRunning(false);
-    }
-  }, [seconds, running]);
-
-  useEffect(() => {
-    setFocusMode({ active: running, mode, seconds });
-  }, [running, mode, setFocusMode]);
-
+  // Remember where the timer was so reopening picks up from there.
   useEffect(() => {
     return () => setFocusMode(latestRef.current);
   }, [setFocusMode]);
 
   const handleModeChange = useCallback((key) => {
-    setRunning(false);
+    setStarted(false);
     const m = MODES.find((x) => x.key === key);
     if (m) {
       setMode(key);
@@ -64,12 +57,14 @@ export default function FocusMode({ onClose }) {
     if (seconds <= 0) {
       const m = MODES.find((x) => x.key === mode) || MODES[0];
       setSeconds(m.secs);
+      setStarted(true);
+      return;
     }
-    setRunning((r) => !r);
-  }, [seconds, mode]);
+    setStarted(!running);
+  }, [seconds, mode, running]);
 
   const reset = useCallback(() => {
-    setRunning(false);
+    setStarted(false);
     const m = MODES.find((x) => x.key === mode) || MODES[0];
     setSeconds(m.secs);
   }, [mode]);

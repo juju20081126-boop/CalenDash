@@ -8,7 +8,7 @@ import {
   LuChevronRight, LuChevronLeft, LuClipboardList, LuCalendarClock, LuTriangleAlert,
   LuNotebookPen, LuTarget, LuCalendarDays, LuSquareCheckBig, LuPlus,
 } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { useCalendarItems } from "../hooks/useCalendarItems.js";
 import { isTaskDone } from "../utils/events.js";
 import { formatMinutes, minutesOfDay } from "../utils/time.js";

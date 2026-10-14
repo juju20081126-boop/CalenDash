@@ -4,7 +4,7 @@ import {
   format, startOfDay, addDays, isToday, isTomorrow, differenceInCalendarDays,
 } from "date-fns";
 import { LuSearch, LuPlus, LuCheck, LuExternalLink, LuClipboardList } from "react-icons/lu";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 import { SPRING_SNAPPY, BLUR_SWAP, haptic } from "../utils/motion.js";
 import { isTaskDone } from "../utils/events.js";
 import { Button, Chip, EmptyState } from "./ui.jsx";

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import {
@@ -7,7 +7,7 @@ import {
   IoCalendar, IoPencil, IoMail, IoAlbums, IoHelpCircle,
 } from "react-icons/io5";
 import { processQuery, askAI, getApiKey, setApiKey, clearApiKey, getProvider } from "../utils/chatEngine.js";
-import { useData } from "../store/dataStore.jsx";
+import { useData } from "../store/useData.js";
 
 const QUICK_CHIPS = [
   "What's due today?",
@@ -16,6 +16,9 @@ const QUICK_CHIPS = [
   "Show my classes",
   "Give me a summary",
 ];
+
+// Local answers are instant; a short pause makes the reply feel less abrupt.
+const LOCAL_REPLY_DELAY_MS = 400;
 
 const TYPE_META = {
   tasks:   { icon: <IoPencil />,     label: "Tasks",   color: "#34c759" },
@@ -62,7 +65,7 @@ export default function ChatBot() {
   const store = useData();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "assistant", text: !!getApiKey() ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Add an API key in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
+    { role: "assistant", text: getApiKey() ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Add an API key in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -112,7 +115,7 @@ export default function ChatBot() {
         setTyping(false);
         const result = processQuery(q);
         addMessage({ role: "assistant", text: result.message, type: result.type });
-      }, 300 + Math.random() * 250);
+      }, LOCAL_REPLY_DELAY_MS);
     }
   };
 
