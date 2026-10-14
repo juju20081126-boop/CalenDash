@@ -511,6 +511,14 @@
   opacity: 0.35;
 }
 
+/* In dark mode the accent is near-white, which washed out the white text and icons on these gradients. */
+[data-theme="dark"] .chat-fab,
+[data-theme="dark"] .chat-head,
+[data-theme="dark"] .chat-avatar-bot,
+[data-theme="dark"] .chat-send {
+  background: linear-gradient(135deg, #5e5ce6, #4644b8);
+}
+
 @media (max-width: 480px) {
   .chat-panel {
     right: 12px;
