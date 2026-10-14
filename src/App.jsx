@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, lazy, Suspense } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { SPRING } from "./utils/motion.js";
 import { useTheme } from "./hooks/useTheme.js";
@@ -7,21 +7,48 @@ import { useData } from "./store/useData.js";
 import Sidebar from "./components/Sidebar.jsx";
 import { NAV } from "./navigation.jsx";
 import PageHeader from "./components/PageHeader.jsx";
-import Onboarding from "./components/Onboarding.jsx";
-import OverviewPage from "./components/OverviewPage.jsx";
-import SchedulePage from "./components/SchedulePage.jsx";
-import TasksPage from "./components/TasksPage.jsx";
-import ClassesPage from "./components/ClassesPage.jsx";
-import SettingsPage from "./components/SettingsPage.jsx";
-import TodosPage from "./components/TodosPage.jsx";
-import NotesPage from "./components/NotesPage.jsx";
 import EditorModal from "./components/EditorModal.jsx";
 import EventDetails from "./components/EventDetails.jsx";
-import ChatBot from "./components/ChatBot.jsx";
-import FocusMode from "./components/FocusMode.jsx";
 import { Modal } from "./components/ui.jsx";
 import "./App.css";
 import "./styles/app.css";
+
+// Pages and panels load on demand so the first screen comes up quickly.
+const loaders = {
+  onboarding: () => import("./components/Onboarding.jsx"),
+  overview: () => import("./components/OverviewPage.jsx"),
+  schedule: () => import("./components/SchedulePage.jsx"),
+  tasks: () => import("./components/TasksPage.jsx"),
+  todos: () => import("./components/TodosPage.jsx"),
+  notes: () => import("./components/NotesPage.jsx"),
+  classes: () => import("./components/ClassesPage.jsx"),
+  settings: () => import("./components/SettingsPage.jsx"),
+  chat: () => import("./components/ChatBot.jsx"),
+  focus: () => import("./components/FocusMode.jsx"),
+};
+const Onboarding = lazy(loaders.onboarding);
+const OverviewPage = lazy(loaders.overview);
+const SchedulePage = lazy(loaders.schedule);
+const TasksPage = lazy(loaders.tasks);
+const TodosPage = lazy(loaders.todos);
+const NotesPage = lazy(loaders.notes);
+const ClassesPage = lazy(loaders.classes);
+const SettingsPage = lazy(loaders.settings);
+const ChatBot = lazy(loaders.chat);
+const FocusMode = lazy(loaders.focus);
+
+/** Once the first screen is up, fetch the rest in the background so switching pages stays instant. */
+function usePreloadAll() {
+  useEffect(() => {
+    const preload = () => Object.values(loaders).forEach((load) => load().catch(() => {}));
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(preload, { timeout: 2000 });
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(preload, 1000);
+    return () => clearTimeout(id);
+  }, []);
+}
 
 const NOTIF_CHECKED_KEY = "calendash-notif-checked";
 const PAGE_KEY = "calendash-page";
@@ -84,6 +111,7 @@ function Shell({ theme }) {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [anchor, setAnchor] = useState(() => new Date());
   const [view, setView] = useState(() => readLocal("calendash-view", "week"));
+  usePreloadAll();
 
   const navigate = useCallback((next, opts = null) => {
     setPageState(next);
@@ -212,20 +240,26 @@ function Shell({ theme }) {
                 animate={{ opacity: 1, y: 0 }}
                 transition={SPRING}
               >
-                {content}
+                <Suspense fallback={null}>{content}</Suspense>
               </motion.div>
             </div>
           </div>
         </main>
       </div>
 
-      <ChatBot />
+      <Suspense fallback={null}>
+        <ChatBot />
+      </Suspense>
 
       <EditorModal request={editor} onClose={() => setEditor(null)} />
       <EventDetails item={details} onClose={() => setDetails(null)} />
 
       <AnimatePresence>
-        {showFocus && <FocusMode onClose={() => setShowFocus(false)} />}
+        {showFocus && (
+          <Suspense key="focus" fallback={null}>
+            <FocusMode onClose={() => setShowFocus(false)} />
+          </Suspense>
+        )}
       </AnimatePresence>
 
       <Modal open={showShortcuts} onClose={() => setShowShortcuts(false)} title="Keyboard shortcuts" width={440}>
@@ -247,7 +281,7 @@ function Shell({ theme }) {
 function Root() {
   const theme = useTheme();
   const { profile } = useData();
-  if (!profile.onboarded) return <Onboarding />;
+  if (!profile.onboarded) return <Suspense fallback={null}><Onboarding /></Suspense>;
   return <Shell theme={theme} />;
 }
 
