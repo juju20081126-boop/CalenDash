@@ -19,6 +19,15 @@ if [ ! -d node_modules ]; then
   npm install
 fi
 
+# Build the app (a few seconds). If that fails, the dev server still opens CalenDash.
+echo "Building CalenDash..."
+if npm run build; then
+  SERVE=(npx vite preview --port "$PORT" --strictPort)
+else
+  echo "The build failed - see the messages above. Starting in development mode instead."
+  SERVE=(npx vite --port "$PORT" --strictPort)
+fi
+
 # Open the browser once the server answers.
 (
   for _ in $(seq 1 120); do
@@ -31,4 +40,4 @@ fi
 ) &
 
 echo "Starting CalenDash at $URL (press Ctrl+C to stop)..."
-npx vite --port "$PORT" --strictPort
+"${SERVE[@]}"

@@ -25,7 +25,17 @@ Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinu
         Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
     }
 
-$vite = Start-Process -FilePath "npx.cmd" -ArgumentList "vite --port $port --strictPort" -PassThru -NoNewWindow
+# Build the app (a few seconds). If that fails, the dev server still opens CalenDash.
+Write-Host "  Building CalenDash..." -ForegroundColor DarkGray
+& npm.cmd run build
+if ($LASTEXITCODE -eq 0) {
+    $viteArgs = "vite preview --port $port --strictPort"
+} else {
+    Write-Host "  The build failed - see the messages above. Starting in development mode instead." -ForegroundColor Yellow
+    $viteArgs = "vite --port $port --strictPort"
+}
+
+$vite = Start-Process -FilePath "npx.cmd" -ArgumentList $viteArgs -PassThru -NoNewWindow
 
 # Wait until the server actually accepts connections, then open the browser
 $opened = $false

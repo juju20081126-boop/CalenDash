@@ -36,8 +36,10 @@ You need [Node.js](https://nodejs.org/) 20.19 or newer (pick the LTS download).
 **macOS:** double-click **`start.command`** (first time: right-click → Open).
 **Linux:** run `./start.sh`.
 
-The first launch installs everything (about a minute), then your browser opens at
-<http://localhost:5173>. Keep the window open while you use CalenDash. Close it to stop.
+The first launch installs everything (about a minute). Every launch then builds CalenDash
+(a few seconds) and your browser opens at <http://localhost:5173>. Keep the window open while
+you use CalenDash. Close it to stop. If the build ever fails, the launcher says so and opens
+CalenDash in development mode instead.
 
 Prefer a terminal?
 
@@ -45,8 +47,11 @@ Prefer a terminal?
 git clone <this-repo-url>
 cd calendash
 npm install
-npm run dev
+npm run build
+npm run preview -- --port 5173
 ```
+
+Working on the code? `npm run dev` runs the development server with instant reload.
 
 Windows users can also put a desktop shortcut in place with
 `powershell -ExecutionPolicy Bypass -File create-shortcut.ps1`.
