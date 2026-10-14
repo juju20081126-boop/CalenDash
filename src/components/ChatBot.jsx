@@ -1,18 +1,20 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import LiquidGlassLayer from "./LiquidGlassLayer.jsx";
 import {
-  IoChatbubbleEllipses, IoClose, IoSend, IoSparkles,
-  IoSettings, IoKey, IoPerson, IoTrashOutline,
-  IoCalendar, IoPencil, IoMail, IoAlbums, IoHelpCircle,
-  IoCheckmarkCircle, IoCloseCircle, IoAlertCircle, IoHardwareChip,
-} from "react-icons/io5";
+  LuSparkles, LuX, LuArrowUp, LuSettings2, LuTrash2, LuMessageCircle,
+  LuKeyRound, LuCpu, LuCircleCheck, LuCircleX, LuCircleAlert,
+  LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
+} from "react-icons/lu";
 import {
   processQuery, askAI, getApiKey, setApiKey, clearApiKey, getProvider,
   getModel, getSavedModel, setModel, DEFAULT_MODELS,
 } from "../utils/chatEngine.js";
 import { executeTool } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
+import { Button, IconButton } from "./ui.jsx";
+import { BlurSwap, Reveal } from "./Reveal.jsx";
+import { SPRING_SHEET, SPRING_SNAPPY } from "../utils/motion.js";
+import "../styles/chat.css";
 
 const QUICK_CHIPS = [
   "What's due today?",
@@ -26,18 +28,18 @@ const QUICK_CHIPS = [
 const LOCAL_REPLY_DELAY_MS = 400;
 
 const TYPE_META = {
-  tasks:   { icon: <IoPencil />,     label: "Tasks",   color: "#34c759" },
-  events:  { icon: <IoCalendar />,   label: "Events",  color: "#007aff" },
-  classes: { icon: <IoAlbums />,     label: "Classes", color: "#af52de" },
-  gmail:   { icon: <IoMail />,       label: "Gmail",   color: "#ff9500" },
-  summary: { icon: <IoSparkles />,   label: "Summary", color: "#5856d6" },
-  proposal: { icon: <IoCheckmarkCircle />, label: "Confirm changes", color: "#007aff" },
-  help:    { icon: <IoHelpCircle />, label: "Help",    color: "#8e8e93" },
-  unknown: { icon: <IoSparkles />,   label: null,      color: "#8e8e93" },
+  tasks:    { icon: <LuClipboardList />, label: "Tasks" },
+  events:   { icon: <LuCalendar />,      label: "Events" },
+  classes:  { icon: <LuBookOpen />,      label: "Classes" },
+  gmail:    { icon: <LuMail />,          label: "Gmail" },
+  summary:  { icon: <LuSparkles />,      label: "Summary" },
+  proposal: { icon: <LuCircleCheck />,   label: "Confirm changes" },
+  help:     { icon: <LuCircleHelp />,    label: "Help" },
+  unknown:  { icon: null,                label: null },
 };
 
 function formatTime(d) {
-  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
 
 function renderBubbleText(text) {
@@ -76,17 +78,17 @@ function ProposalCard({ message, onConfirm, onCancel }) {
       <ul className="chat-proposal-list">
         {message.proposals.map((p) => (
           <li key={p.id} className={`chat-proposal-item ${p.ok ? "" : "is-invalid"} ${p.destructive ? "is-destructive" : ""}`}>
-            {p.ok ? (p.destructive ? <IoAlertCircle /> : <IoCheckmarkCircle />) : <IoCloseCircle />}
+            {p.ok ? (p.destructive ? <LuCircleAlert /> : <LuCircleCheck />) : <LuCircleX />}
             <span>{p.ok ? p.summary : p.error}</span>
           </li>
         ))}
       </ul>
       {pending ? (
         <div className="chat-proposal-actions">
-          <button type="button" className="chat-proposal-confirm" onClick={onConfirm} disabled={valid.length === 0}>
+          <Button variant="primary" size="sm" className="chat-proposal-confirm" onClick={onConfirm} disabled={valid.length === 0}>
             Confirm
-          </button>
-          <button type="button" className="chat-proposal-cancel" onClick={onCancel}>Cancel</button>
+          </Button>
+          <Button variant="secondary" size="sm" className="chat-proposal-cancel" onClick={onCancel}>Cancel</Button>
         </div>
       ) : (
         <div className="chat-proposal-status">{message.status === "confirmed" ? "Confirmed" : "Cancelled, nothing changed"}</div>
@@ -100,6 +102,8 @@ function proposalHistory(text, proposals) {
   const lines = proposals.map((p) => `- ${p.ok ? p.summary : p.error}`).join("\n");
   return `${text ? `${text}\n` : ""}Proposed changes (waiting for the user to confirm):\n${lines}`;
 }
+
+const MESSAGE_IN = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } };
 
 export default function ChatBot() {
   const store = useData();
@@ -219,117 +223,82 @@ export default function ChatBot() {
     ]);
   };
 
+  const status = aiMode
+    ? `${provider === "github" ? "GitHub Models" : "OpenAI"} · ${getModel(provider)}`
+    : "AI off · add a key in settings";
+
   return (
     <>
       <motion.button
         className="chat-fab"
+        aria-label={open ? "Close Copilot" : "Open Copilot"}
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.92 }}
-        transition={{ type: "spring", stiffness: 400, damping: 17 }}
-        animate={{ rotate: open ? 90 : 0 }}
+        transition={SPRING_SNAPPY}
       >
-        {open ? <IoClose /> : <IoChatbubbleEllipses />}
+        <BlurSwap id={open ? "close" : "open"}>{open ? <LuX /> : <LuMessageCircle />}</BlurSwap>
       </motion.button>
 
       <AnimatePresence>
         {open && (
           <motion.div
             className="chat-panel"
-            initial={{ opacity: 0, y: 32, scale: 0.92 }}
+            role="dialog"
+            aria-label="Copilot"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 32, scale: 0.92 }}
-            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+            exit={{ opacity: 0, y: 16, scale: 0.96 }}
+            transition={SPRING_SHEET}
           >
-          <LiquidGlassLayer
-            displacementScale={55}
-            blurAmount={0.15}
-            saturation={120}
-            aberrationIntensity={2.5}
-            cornerRadius={18}
-          >
-          <div className="chat-panel-content">
             <div className="chat-head">
-              <div className="chat-head-avatar">
-                <IoSparkles />
-              </div>
+              <div className="chat-head-avatar" aria-hidden="true"><LuSparkles /></div>
               <div className="chat-head-info">
                 <div className="chat-head-name">Copilot</div>
                 <div className="chat-head-status">
-                  {aiMode ? `${provider === "github" ? "GitHub Models" : "OpenAI"} · ${getModel(provider)}` : "AI off — enter a key in settings"}
+                  <span className={`chat-status-dot ${aiMode ? "is-on" : ""}`} aria-hidden="true" />
+                  <span>{status}</span>
                 </div>
               </div>
-              <div className="chat-head-right">
-                <motion.button
-                  whileTap={{ scale: 0.88 }}
-                  className="chat-head-btn"
-                  onClick={clearChat}
-                  title="Clear chat"
-                >
-                  <IoTrashOutline />
-                </motion.button>
-                <motion.button
-                  whileTap={{ scale: 0.88 }}
-                  className="chat-head-btn"
+              <div className="chat-head-actions">
+                <IconButton label="Clear chat" className="icon-btn-sm" onClick={clearChat}><LuTrash2 /></IconButton>
+                <IconButton
+                  label="Copilot settings"
+                  className="icon-btn-sm"
+                  aria-expanded={showKeyInput}
                   onClick={() => setShowKeyInput((o) => !o)}
-                  title="Settings"
                 >
-                  <IoSettings />
-                </motion.button>
+                  <LuSettings2 />
+                </IconButton>
               </div>
             </div>
 
-            <AnimatePresence>
-              {showKeyInput && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="chat-key-section"
-                >
-                  <div className="chat-key-inner">
-                    <div className="chat-key-lbl">
-                      <IoKey /> API Key (OpenAI or GitHub PAT)
-                    </div>
-                    <input
-                      className="chat-key-input"
-                      type="password"
-                      placeholder="sk-... or github_pat_..."
-                      value={keyInput}
-                      onChange={(e) => { setKeyInput(e.target.value); setKeyError(""); }}
-                    />
-                    <div className="chat-key-lbl">
-                      <IoHardwareChip /> Model
-                    </div>
-                    <input
-                      className="chat-key-input"
-                      placeholder={`Default: ${DEFAULT_MODELS[getProvider() || "openai"]}`}
-                      value={modelInput}
-                      onChange={(e) => setModelInput(e.target.value)}
-                    />
-                    {keyError && <div className="chat-key-error">{keyError}</div>}
-                    <div className="chat-key-actions">
-                      <motion.button
-                        whileTap={{ scale: 0.95 }}
-                        className="chat-key-save"
-                        onClick={saveApiKey}
-                      >
-                        Save Key
-                      </motion.button>
-                      {getApiKey() && (
-                        <motion.button
-                          whileTap={{ scale: 0.95 }}
-                          className="chat-key-remove"
-                          onClick={removeKey}
-                        >
-                          Remove
-                        </motion.button>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <Reveal show={showKeyInput} className="chat-settings">
+              <div className="chat-settings-inner">
+                <label className="chat-settings-label" htmlFor="chat-key"><LuKeyRound /> API key (OpenAI or GitHub token)</label>
+                <input
+                  id="chat-key"
+                  className="input input-sm"
+                  type="password"
+                  placeholder="sk-… or github_pat_…"
+                  value={keyInput}
+                  onChange={(e) => { setKeyInput(e.target.value); setKeyError(""); }}
+                />
+                <label className="chat-settings-label" htmlFor="chat-model"><LuCpu /> Model</label>
+                <input
+                  id="chat-model"
+                  className="input input-sm"
+                  placeholder={`Default: ${DEFAULT_MODELS[getProvider() || "openai"]}`}
+                  value={modelInput}
+                  onChange={(e) => setModelInput(e.target.value)}
+                />
+                {keyError && <div className="chat-key-error">{keyError}</div>}
+                <div className="chat-settings-actions">
+                  <Button variant="primary" size="sm" onClick={saveApiKey}>Save key</Button>
+                  {getApiKey() && <Button variant="ghost-danger" size="sm" onClick={removeKey}>Remove key</Button>}
+                </div>
+              </div>
+            </Reveal>
 
             <div className="chat-body" ref={listRef}>
               {messages.map((m) => {
@@ -337,25 +306,15 @@ export default function ChatBot() {
                 return (
                   <motion.div
                     key={m.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: "easeOut" }}
+                    {...MESSAGE_IN}
+                    transition={SPRING_SNAPPY}
                     className={`chat-row ${m.role === "user" ? "chat-row-user" : "chat-row-bot"}`}
                   >
-                    {m.role === "assistant" && (
-                      <div className="chat-avatar-bot">
-                        <IoSparkles />
-                      </div>
-                    )}
-                    <div className={`chat-bubble-${m.role}`}>
+                    <div className={`chat-bubble chat-bubble-${m.role}`}>
                       {m.role === "assistant" && meta.label && (
-                        <div className="chat-bubble-type" style={{ color: meta.color }}>
-                          {meta.icon} {meta.label}
-                        </div>
+                        <div className="chat-bubble-type">{meta.icon} {meta.label}</div>
                       )}
-                      <div className="chat-bubble-text">
-                        {renderBubbleText(m.text)}
-                      </div>
+                      <div className="chat-bubble-text">{renderBubbleText(m.text)}</div>
                       {m.type === "proposal" && (
                         <ProposalCard
                           message={m}
@@ -363,74 +322,52 @@ export default function ChatBot() {
                           onCancel={() => cancelProposal(m)}
                         />
                       )}
-                      <div className="chat-bubble-time">
-                        {formatTime(m.time)}
-                      </div>
                     </div>
-                    {m.role === "user" && (
-                      <div className="chat-avatar-user">
-                        <IoPerson />
-                      </div>
-                    )}
+                    <div className="chat-bubble-time">{formatTime(m.time)}</div>
                   </motion.div>
                 );
               })}
               {typing && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="chat-row chat-row-bot"
-                >
-                  <div className="chat-avatar-bot">
-                    <IoSparkles />
-                  </div>
-                  <div className="chat-bubble-assistant chat-typing">
-                    <span className="dot-1">.</span>
-                    <span className="dot-2">.</span>
-                    <span className="dot-3">.</span>
+                <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-row chat-row-bot">
+                  <div className="chat-bubble chat-bubble-assistant chat-typing" aria-label="Copilot is typing">
+                    <span /><span /><span />
                   </div>
                 </motion.div>
               )}
             </div>
 
-            {messages.length === 1 && !typing && (
-              <div className="chat-chips">
-                {QUICK_CHIPS.map((chip) => (
-                  <motion.button
-                    key={chip}
-                    whileHover={{ scale: 1.04 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                    className="chat-chip"
-                    onClick={() => handleSend(chip)}
-                  >
-                    {chip}
-                  </motion.button>
-                ))}
+            <div className="chat-dock">
+              {messages.length === 1 && !typing && (
+                <div className="chat-chips" role="group" aria-label="Suggested questions">
+                  {QUICK_CHIPS.map((chip) => (
+                    <button key={chip} type="button" className="chip chat-chip" onClick={() => handleSend(chip)}>
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="chat-foot">
+                <input
+                  ref={inputRef}
+                  className="input chat-input"
+                  placeholder="Ask about your tasks, events…"
+                  aria-label="Message Copilot"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKey}
+                />
+                <motion.button
+                  whileTap={{ scale: 0.88 }}
+                  transition={SPRING_SNAPPY}
+                  className="chat-send"
+                  aria-label="Send"
+                  onClick={() => handleSend()}
+                  disabled={!input.trim()}
+                >
+                  <LuArrowUp />
+                </motion.button>
               </div>
-            )}
-
-            <div className="chat-foot">
-              <input
-                ref={inputRef}
-                className="chat-input"
-                placeholder="Ask about your tasks, events..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKey}
-              />
-              <motion.button
-                whileTap={{ scale: 0.88 }}
-                transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                className="chat-send"
-                onClick={() => handleSend()}
-                disabled={!input.trim()}
-              >
-                <IoSend />
-              </motion.button>
             </div>
-          </div>
-          </LiquidGlassLayer>
           </motion.div>
         )}
       </AnimatePresence>
