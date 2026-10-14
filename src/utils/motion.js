@@ -44,6 +44,21 @@ export const UNFOLD_CONTENT = {
   gone: { y: -4 },
 };
 
+/**
+ * Switching calendar views. Zooming out (day -> week -> month) the new view
+ * settles down from slightly larger, as if pulling back; zooming in it grows
+ * from slightly smaller, or from the tapped month cell. Scale and opacity
+ * only: they stay on the compositor even for a full grid.
+ */
+export const VIEW_ZOOM = { out: 1.06, in: 0.92, inFromCell: 0.7 };
+
+/** Events arriving or leaving in place (a calendar filter toggled, an event added). */
+export const POP = {
+  initial: { opacity: 0, scale: 0.92 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.92 },
+};
+
 /** Something swapping for something else in the same spot (icons, labels). */
 export const BLUR_SWAP = {
   initial: { opacity: 0, scale: 0.7, filter: "blur(4px)" },

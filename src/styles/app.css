@@ -291,14 +291,11 @@
 .minical-day:active,
 .minical-nav button:active,
 .check:active,
-.allday-chip:active,
-.mgrid-item:active,
 .class-swatch:active,
 .color-swatch:active,
 .choice:active,
 .account:active,
 .sidebar-toggle:active { transform: scale(0.94); transition: transform 0.1s ease-out; }
-.evt:active { transform: scale(0.98); transition: transform 0.1s ease-out; }
 .icon-btn-sm { width: 32px; height: 32px; font-size: 0.9375rem; }
 .icon-btn-plain { border-color: transparent; background: transparent; }
 .icon-btn-badge {
@@ -867,6 +864,8 @@ select.input { cursor: pointer; }
   overscroll-behavior-x: contain; /* trackpad swipes page the calendar, not browser history */
 }
 .pager-track { flex: 1; min-height: 0; display: flex; flex-direction: column; will-change: transform; }
+/* Switching day / week / month zooms the view in or out. */
+.view-zoom { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* Time grid (week & day) */
 .tgrid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -899,6 +898,7 @@ select.input { cursor: pointer; }
   color: var(--ink-3);
 }
 .tgrid-allday-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -935,7 +935,9 @@ select.input { cursor: pointer; }
 .allday-more { font-size: 0.6875rem; color: var(--ink-2); text-align: left; padding: 0 6px; }
 .allday-more:hover { color: var(--ink); }
 
-.tgrid-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+/* touch-action stops at the nearest scroll container, so the pager's pan-y has to be repeated on
+   the grids that scroll; otherwise the browser claims horizontal swipes and paging never starts. */
+.tgrid-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; touch-action: pan-y; }
 .tgrid-scroll, .tgrid-head, .tgrid-allday { scrollbar-width: thin; }
 .tgrid-body { position: relative; display: grid; }
 .tgrid-gutter { position: relative; }
@@ -1004,6 +1006,29 @@ select.input { cursor: pointer; }
   z-index: 3;
   pointer-events: none;
 }
+/* A dot on the now line with a slow ring, so "now" is easy to find. Transform + opacity only. */
+.now-dot {
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.now-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: now-pulse 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+@keyframes now-pulse {
+  0% { transform: scale(1); opacity: 0.45; }
+  70%, 100% { transform: scale(2.6); opacity: 0; }
+}
 .now-pill {
   position: absolute;
   right: 6px;
@@ -1033,8 +1058,10 @@ select.input { cursor: pointer; }
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   overflow-y: auto;
+  touch-action: pan-y; /* see .tgrid-scroll */
 }
 .mgrid-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1527,6 +1554,7 @@ select.input { cursor: pointer; }
    MotionConfig reducedMotion="user". */
 @media (prefers-reduced-motion: reduce) {
   .wave { animation: none; }
+  .now-dot::after { animation: none; opacity: 0; }
   .frame { transition: filter 0.2s ease; }
   [data-recessed] .frame { transform: none; }
   *:active { transform: none !important; }

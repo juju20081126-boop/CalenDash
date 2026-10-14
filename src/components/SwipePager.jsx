@@ -18,8 +18,9 @@ const NUDGE = 56;           // px the new range travels in from when paged by bu
  * - Two-finger horizontal trackpad swipes do the same through wheel events.
  * - Grabbing it while it's still moving picks up from where it is on screen.
  *
- * ref.page(dir) turns the page from a button, with a small directional nudge
- * so the motion says which way time went.
+ * ref.page(dir) turns the page from a button or arrow key, with a small
+ * directional nudge so the motion says which way time went. ref.nudge(dir)
+ * plays just the nudge, for jumps like "Today".
  */
 export default function SwipePager({ onPage, children, ref }) {
   const x = useMotionValue(0);
@@ -50,13 +51,19 @@ export default function SwipePager({ onPage, children, ref }) {
     settle(0, velocity, SPRING_MOMENTUM);
   };
 
+  const nudge = (dir) => {
+    if (reduce || !dir) return;
+    x.set(x.get() + dir * NUDGE);
+    settle(0);
+  };
+
   useImperativeHandle(ref, () => ({
     page(dir) {
       onPage(dir);
-      if (reduce) return;
-      x.set(x.get() + dir * NUDGE);
-      settle(0);
+      nudge(dir);
     },
+    /** Slide in from `dir` after the range was changed some other way (e.g. jumping to today). */
+    nudge,
   }));
 
   const release = (velocity) => {

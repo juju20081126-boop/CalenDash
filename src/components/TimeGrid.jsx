@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { format, isToday, isWeekend } from "date-fns";
 import { LuEllipsis, LuMapPin, LuCheck } from "react-icons/lu";
 import { layoutDay } from "../utils/events.js";
 import { minutesOfDay } from "../utils/time.js";
 import { tintStyle } from "../utils/colors.js";
+import { POP, SPRING_SNAPPY } from "../utils/motion.js";
+
+// Motion owns the transform of these, so the press feedback lives here rather than in CSS :active.
+const PRESS_EVT = { scale: 0.98 };
+const PRESS_CHIP = { scale: 0.94 };
 
 const HOUR = 64;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -32,7 +38,10 @@ function EventBlock({ item, onOpen }) {
   const width = 100 / item.cols;
   const compact = height < 44;
   return (
-    <div
+    <motion.div
+      {...POP}
+      transition={SPRING_SNAPPY}
+      whileTap={PRESS_EVT}
       className={`evt ${compact ? "is-compact" : ""} ${item.readOnly ? "is-synced" : ""}`}
       style={{
         ...tintStyle(item.color),
@@ -57,13 +66,19 @@ function EventBlock({ item, onOpen }) {
           {item.location ? <><LuMapPin /> {item.location}</> : <><LuCheck /> {item.calendarName}</>}
         </span>
       )}
-    </div>
+    </motion.div>
   );
 }
 
-function AllDayChip({ item, onOpen }) {
+// `ref` is passed through so AnimatePresence's popLayout can measure a chip as it leaves.
+function AllDayChip({ item, onOpen, ref }) {
   return (
-    <button
+    <motion.button
+      ref={ref}
+      layout="position"
+      {...POP}
+      transition={SPRING_SNAPPY}
+      whileTap={PRESS_CHIP}
       className={`allday-chip ${item.done ? "is-done" : ""}`}
       style={tintStyle(item.color)}
       onClick={() => onOpen(item)}
@@ -71,7 +86,7 @@ function AllDayChip({ item, onOpen }) {
     >
       {item.source === "task" && <span className="allday-check" aria-hidden="true">{item.done ? <LuCheck /> : null}</span>}
       <span className="allday-text">{item.title}</span>
-    </button>
+    </motion.button>
   );
 }
 
@@ -136,7 +151,10 @@ export default function TimeGrid({ days, byDate, onSlot, onOpen }) {
             const extra = allDay.length - shown.length;
             return (
               <div key={key} className={`tgrid-allday-cell ${isWeekend(day) ? "is-weekend" : ""}`}>
-                {shown.map((it) => <AllDayChip key={it.key} item={it} onOpen={onOpen} />)}
+                {/* Chips that come or go (a calendar toggled, an event added) pop in place; a new week arrives as is. */}
+                <AnimatePresence initial={false} mode="popLayout">
+                  {shown.map((it) => <AllDayChip key={it.key} item={it} onOpen={onOpen} />)}
+                </AnimatePresence>
                 {extra > 0 && (
                   <button className="allday-more" onClick={() => setExpanded(true)}>+{extra} more</button>
                 )}
@@ -167,8 +185,14 @@ export default function TimeGrid({ days, byDate, onSlot, onOpen }) {
               onClick={slotClick(day)}
               aria-label={`${format(day, "EEEE, MMMM d")} — click an empty time to add an event`}
             >
-              {timed.map((it) => <EventBlock key={it.key} item={it} onOpen={onOpen} />)}
-              {isToday(day) && <span className="now-line" style={{ top: (nowMin / 60) * HOUR }} />}
+              <AnimatePresence initial={false}>
+                {timed.map((it) => <EventBlock key={it.key} item={it} onOpen={onOpen} />)}
+              </AnimatePresence>
+              {isToday(day) && (
+                <span className="now-line" style={{ top: (nowMin / 60) * HOUR }}>
+                  <span className="now-dot" />
+                </span>
+              )}
             </div>
           ))}
         </div>

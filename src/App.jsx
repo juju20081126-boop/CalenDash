@@ -1,6 +1,7 @@
-import { useState, useCallback, useEffect, lazy, Suspense } from "react";
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { SPRING } from "./utils/motion.js";
+import { rangeDirection } from "./utils/calendarNav.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { DataProvider } from "./store/dataStore.jsx";
 import { useData } from "./store/useData.js";
@@ -111,6 +112,7 @@ function Shell({ theme }) {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [anchor, setAnchor] = useState(() => new Date());
   const [view, setView] = useState(() => readLocal("calendash-view", "week"));
+  const schedulePager = useRef(null);
   usePreloadAll();
 
   const navigate = useCallback((next, opts = null) => {
@@ -167,28 +169,28 @@ function Shell({ theme }) {
       if (k === "n") { e.preventDefault(); openNew({ kind: page === "tasks" ? "task" : page === "todos" ? "todo" : "event" }); return; }
       if (k === "f") { setShowFocus(true); return; }
       if (k === "d") { toggleTheme(); return; }
-      if (k === "t") { setAnchor(new Date()); navigate("schedule"); return; }
+      if (k === "t") {
+        const now = new Date();
+        if (page === "schedule") schedulePager.current?.nudge(rangeDirection(anchor, now, view));
+        setAnchor(now);
+        navigate("schedule");
+        return;
+      }
       if (page === "schedule" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-        const dir = e.key === "ArrowLeft" ? -1 : 1;
-        setAnchor((a) => {
-          const d = new Date(a);
-          if (view === "day") d.setDate(d.getDate() + dir);
-          else if (view === "week") d.setDate(d.getDate() + 7 * dir);
-          else d.setMonth(d.getMonth() + dir, 1);
-          return d;
-        });
+        // Same slide as the on-screen arrows.
+        schedulePager.current?.page(e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
       if (KEY_TO_PAGE[e.key]) navigate(KEY_TO_PAGE[e.key]);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, view, overlayOpen, showFocus, menuOpen, navigate, openNew, toggleTheme]);
+  }, [page, view, anchor, overlayOpen, showFocus, menuOpen, navigate, openNew, toggleTheme]);
 
   let content;
   switch (page) {
     case "schedule":
-      content = <SchedulePage anchor={anchor} setAnchor={setAnchor} view={view} setView={changeView} onNew={openNew} onOpen={openItem} />;
+      content = <SchedulePage anchor={anchor} setAnchor={setAnchor} view={view} setView={changeView} onNew={openNew} onOpen={openItem} pagerRef={schedulePager} />;
       break;
     case "tasks":
       content = <TasksPage key={pageOpts?.filter || "all"} defaultFilter={pageOpts?.filter} onEditTask={editTask} onNew={openNew} />;
@@ -232,16 +234,19 @@ function Shell({ theme }) {
               onOpenMenu={() => setMenuOpen(true)}
             />
             <div className={`main-scroll ${page === "schedule" ? "is-fixed" : ""}`}>
-              {/* No exit animation: the new page is usable the instant you pick it. */}
-              <motion.div
-                key={page}
-                className="page-motion"
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={SPRING}
-              >
-                <Suspense fallback={null}>{content}</Suspense>
-              </motion.div>
+              {/* No exit animation: the new page is usable the instant you pick it.
+                  Suspense sits outside so a page that is still loading fades in once it's here. */}
+              <Suspense fallback={null}>
+                <motion.div
+                  key={page}
+                  className="page-motion"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={SPRING}
+                >
+                  {content}
+                </motion.div>
+              </Suspense>
             </div>
           </div>
         </main>
