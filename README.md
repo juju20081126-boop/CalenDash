@@ -14,6 +14,7 @@ and needs no account.
 - **Calendar subscriptions**: paste any calendar's private iCal link (Google, Outlook, Apple, ManageBac…) to see its events, read-only. Refreshes every 30 minutes.
 - **Tasks** grouped by Overdue / Today / This week / Later, with classes and colors
 - **To-dos**, **Notes**, **Classes** and a **Focus timer**
+- **AI assistant (Copilot)**: ask what's due, or say "add a task: physics lab report due Friday". Nothing changes until you confirm (see below)
 - Light, dark or follow-your-system theme; works on phones and tablets too
 - Keyboard shortcuts: press <kbd>?</kbd> inside the app
 
@@ -22,7 +23,8 @@ and needs no account.
 There is no server and no sign-up. Everything is saved in your browser on your own
 computer. Calendar links are fetched by CalenDash's small local server (it runs on
 your machine while the app is open), because Google, Outlook and iCloud don't let web
-pages download those links directly. Nothing is sent anywhere else.
+pages download those links directly. Nothing is sent anywhere else, unless you turn
+on the AI assistant (see [AI assistant](#ai-assistant)).
 
 Use **Settings → Your data** to download a backup or move to another computer.
 
@@ -96,6 +98,44 @@ Until Google reviews the app, people see an "unverified app" screen
 gitignored. CalenDash only asks for access to calendar events (plus your email
 address to show which account is connected).
 
+## AI assistant
+
+The chat bubble in the bottom-right corner opens **Copilot**. With an API key it can:
+
+- answer questions about your tasks, events, to-dos and classes ("what's due this week?")
+- **add, edit, complete and delete** tasks, events and to-dos ("move my study group to 4 PM",
+  "tick off pack lab notebook")
+
+**Every change needs your confirm.** Copilot never edits anything on its own. It shows a card that
+lists exactly what will change, for example *Add task "Physics lab report", due Fri, Oct 16 at
+11:59 PM*, with **Confirm** and **Cancel** buttons. Nothing is saved until you click Confirm, and
+Cancel leaves everything as it was. Deletes get a red warning icon.
+
+### Adding a key
+
+1. Click the chat bubble, then the ⚙ gear in the chat's header.
+2. Paste one of these:
+   - an **OpenAI API key** (`sk-…`) from [platform.openai.com/api-keys](https://platform.openai.com/api-keys), or
+   - a **GitHub fine-grained token** (`github_pat_…`) from
+     [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) with the
+     **Models: read** permission (GitHub Models).
+3. Optionally type a **model** name. Leave it empty for the default (`gpt-4o-mini` on OpenAI,
+   `gpt-4o` on GitHub Models).
+4. Click **Save Key**. The header shows which service and model are in use.
+
+Without a key, Copilot only answers a few fixed questions and can't change anything.
+
+### Where the key is saved
+
+The key and model name are saved in this browser's local storage on your computer
+(`calendash-openai-key` and `calendash-ai-model`). They are never written to a file or the
+CalenDash folder. **Remove** in the same settings panel deletes the key.
+
+When you send a message, your browser sends it, the recent chat, and a snapshot of your planner
+directly to OpenAI or GitHub Models. The snapshot has your name and school, classes, tasks,
+to-dos, events from a week ago to two months ahead, and the sender and subject of any imported
+emails. Nothing else is sent, and nothing goes through any other server.
+
 ## Scripts
 
 | Command | Does |
@@ -103,7 +143,7 @@ address to show which account is connected).
 | `npm run dev` | Start CalenDash on port 5173 |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build (calendar sync works here too) |
-| `npm test` | Run the calendar parsing and layout tests |
+| `npm test` | Run the tests (calendar parsing, sync, assistant tools) |
 | `npm run lint` | Run ESLint |
 
 ## Project layout
@@ -112,6 +152,8 @@ address to show which account is connected).
 server/icsProxy.js     local relay that downloads calendar feeds (dev + preview server)
 server/google.js       Google sign-in (OAuth + PKCE) and Calendar API calls; token stays on disk locally
 src/utils/googleSync.js  two-way sync: mapping and merging local <-> Google events
+src/utils/chatEngine.js  AI assistant: builds the request, turns tool calls into proposals
+src/utils/assistantTools.js  what the assistant may change: checks, confirm-card wording, store calls
 src/utils/ics.js       .ics parsing: repeating events, exceptions, time zones (ical.js)
 src/utils/events.js    one event model for local events, synced events and task deadlines
 src/store/dataStore.jsx  all app data, saved to localStorage
