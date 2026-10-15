@@ -228,7 +228,9 @@ export function createAiHandler(options = {}) {
       const schemaPath = path.join(cwd, "answer-schema.json");
       await fs.writeFile(schemaPath, JSON.stringify(schema));
       const model = String(source.model || "").trim();
-      const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd });
+      // Fast mode (low thinking effort, Claude Code without the user's plugins/hooks): on the same 5-question
+      // test it kept 5/5 accuracy for Claude Code, Codex and Antigravity and was 1-6.5x faster (2026-10-15).
+      const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd, fast: true });
       const run = await runAgent({
         command: program.command,
         args: [...program.prefixArgs, ...args],

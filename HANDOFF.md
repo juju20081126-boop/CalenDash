@@ -3,7 +3,7 @@
 **Date:** October 15, 2026  
 **Version:** 2.0.0  
 **Branch:** `desktop-app` (not pushed, not merged into `master`)  
-**Status:** The desktop app is built and works locally on Windows. All 135 tests and lint pass. **Not verified yet:**
+**Status:** The desktop app is built and works locally on Windows. All 139 tests and lint pass. **Not verified yet:**
 - a real Google sign-in in the desktop app (only a fake Google server has been tested);
 - the GitHub Actions CI and release workflows (nothing has been pushed);
 - the live download page (the repo is private and Pages is off);
@@ -52,7 +52,7 @@ Built from [`docs/superpowers/specs/2026-10-15-ai-sources-design.md`](docs/super
 
 | # | Spec item | Status | Evidence / what's missing |
 |---|---|:---:|---|
-| 1 | Tests and lint pass | ✅ | 135/135, lint clean. |
+| 1 | Tests and lint pass | ✅ | 139/139, lint clean. |
 | 2 | Saved OpenAI keys keep working; GitHub tokens get a clear message | ✅ | Unit tests (`tests/aiSource.test.mjs`, `tests/aiRelay.test.mjs`); the retirement message checked live through Vite and the desktop server. |
 | 3 | Key prefix picks the provider | ✅ | `tests/aiFormats.test.mjs`; also checked in the settings panel. |
 | 4 | All three adapters give identical proposals | ✅ | `tests/aiFormats.test.mjs`; a fake provider produced a real confirm card in the browser. |
@@ -61,6 +61,7 @@ Built from [`docs/superpowers/specs/2026-10-15-ai-sources-design.md`](docs/super
 | 7 | Lockdown proof per agent | ⚠️ | Real runs on Oct 15 (told to create `proof.txt` and fetch a local page holding a secret word): **Claude Code, Codex, Antigravity passed** (no file, no visit). Antigravity's plan mode can still run sandboxed commands (seen listing files), so its settings note says so. **Gemini CLI and OpenCode couldn't be tested** (they don't run here). |
 | 8 | Real messages: sees the calendar, proposes a task | ⚠️ | Real runs with a made-up planner (assignment due tomorrow on a subscribed calendar): **Claude Code** ✅✅ (28 s / 22 s), **Codex** ✅✅ (53 s / 49 s), **Antigravity** ✅✅ (125 s / 71 s on its default model; ~13 s with `gemini-3.8-flash-low`). **Gemini CLI** ❌: Google no longer serves it to personal accounts ("migrate to the Antigravity suite"). **OpenCode** ❌: OpenCode itself returns "Unexpected server error" for any prompt on this PC (its log shows `plugin.copilot error=Missing key`). |
 | — | Found and fixed while testing | ✅ | Copilot couldn't see subscribed-calendar events (assignments from school feeds); the built-in mode read sample data instead of the real planner; Antigravity's prompt flag; agents' real errors hidden behind warnings; 2-minute agent limit too short (now 3); Ollama detection too strict on a busy PC. |
+| — | Fast mode (on) | ✅ | Agents run with low thinking effort, and Claude Code with `--safe-mode` (the user's own plugins and hooks don't run; one was writing into the agent's folder). Same 5-question test, normal vs fast: Claude Code 5/5 · 56 s → 5/5 · 24 s; Codex 5/5 · 122 s → 5/5 · 122 s; Antigravity 3/5 · 764 s → 5/5 · 116 s. |
 | 9 | Works in the desktop app | ✅ | The desktop server answers `/api/ai/detect`, `/models` and `/chat` with the real handler and serves the same page. No Electron window screenshots. |
 | 10 | Terms, summary, README, HANDOFF updated | ✅ | Commit "Describe the new Copilot AI sources in the Terms and docs". |
 
@@ -174,7 +175,7 @@ AI powered Calander/
 * **CLI:** `npm run setup` (guided installer) or `npm run dev` (Vite dev server with hot reload on port 5173).
 
 ### Running Verification Tests
-Run the full test suite (135 tests, all passing):
+Run the full test suite (139 tests, all passing):
 ```bash
 npm test
 npm run lint

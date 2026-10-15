@@ -276,3 +276,13 @@ test("old agent folders left behind (e.g. locked by a hook) are swept, recent on
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the app starts agents in fast mode", async () => {
+  setMode("json");
+  let seen = null;
+  const spy = { ...fakeAdapter, id: "spy", buildRun: (opts) => { seen = opts; return fakeAdapter.buildRun(opts); } };
+  await withRelay({ agents: [spy] }, async (base) => {
+    await call(base, "/chat", { source: { kind: "agent", agent: "spy" }, system: "s", messages: [{ role: "user", content: "hi" }], tools: TOOLS });
+  });
+  assert.equal(seen?.fast, true);
+});
