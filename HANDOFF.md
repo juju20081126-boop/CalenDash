@@ -3,7 +3,7 @@
 **Date:** October 15, 2026  
 **Version:** 2.0.0  
 **Branch:** `desktop-app` (not pushed, not merged into `master`)  
-**Status:** The desktop app is built and works locally on Windows. All 114 tests and lint pass. **Not verified yet:**
+**Status:** The desktop app is built and works locally on Windows. All 117 tests and lint pass. **Not verified yet:**
 - a real Google sign-in in the desktop app (only a fake Google server has been tested);
 - the GitHub Actions CI and release workflows (nothing has been pushed);
 - the live download page (the repo is private and Pages is off);
@@ -52,7 +52,7 @@ Built from [`docs/superpowers/specs/2026-10-15-ai-sources-design.md`](docs/super
 
 | # | Spec item | Status | Evidence / what's missing |
 |---|---|:---:|---|
-| 1 | Tests and lint pass | ✅ | 114/114, lint clean. |
+| 1 | Tests and lint pass | ✅ | 117/117, lint clean. |
 | 2 | Saved OpenAI keys keep working; GitHub tokens get a clear message | ✅ | Unit tests (`tests/aiSource.test.mjs`, `tests/aiRelay.test.mjs`); the retirement message checked live through Vite and the desktop server. |
 | 3 | Key prefix picks the provider | ✅ | `tests/aiFormats.test.mjs`; also checked in the settings panel. |
 | 4 | All three adapters give identical proposals | ✅ | `tests/aiFormats.test.mjs`; a fake provider produced a real confirm card in the browser. |
@@ -173,7 +173,7 @@ AI powered Calander/
 * **CLI:** `npm run setup` (guided installer) or `npm run dev` (Vite dev server with hot reload on port 5173).
 
 ### Running Verification Tests
-Run the full test suite (114 tests, all passing):
+Run the full test suite (117 tests, all passing):
 ```bash
 npm test
 npm run lint
