@@ -335,3 +335,12 @@ export function Logo({ size = 40 }) {
     </svg>
   );
 }
+
+export function ProgressBar({ value, label }) {
+  const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  return (
+    <div className="update-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
+      <span className="update-progress-fill" style={{ width: `${v}%` }} />
+    </div>
+  );
+}

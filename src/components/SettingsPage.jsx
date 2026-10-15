@@ -3,7 +3,9 @@ import { AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus, LuCircleCheck, LuCopy, LuUnplug } from "react-icons/lu";
 import { useData } from "../store/useData.js";
-import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton } from "./ui.jsx";
+import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton, ProgressBar } from "./ui.jsx";
+import { useUpdates } from "../hooks/useUpdates.js";
+import { statusView } from "../utils/updateView.js";
 import { Reveal, Unfold } from "./Reveal.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
 
@@ -201,6 +203,45 @@ function GoogleSection() {
   );
 }
 
+const RELEASES_URL = "https://github.com/juju20081126-boop/CalenDash/releases/latest";
+
+function AboutSection() {
+  const updates = useUpdates();
+  const desktop = typeof window !== "undefined" ? window.calendashDesktop : null;
+  const title = desktop?.version ? `CalenDash ${desktop.version}` : "CalenDash";
+
+  if (!updates.supported) {
+    const openReleases = () => (desktop?.openExternal ? desktop.openExternal(RELEASES_URL) : window.open(RELEASES_URL, "_blank", "noopener"));
+    return (
+      <Section title="About & updates" desc={title}>
+        <div className="data-actions">
+          <Button variant="secondary" icon={<LuDownload />} onClick={openReleases}>Download the latest version</Button>
+        </div>
+      </Section>
+    );
+  }
+
+  const status = updates.state?.status;
+  const view = statusView(updates.state);
+  const busy = status === "checking" || status === "downloading" || status === "ready";
+  return (
+    <Section title="About & updates" desc={title}>
+      <div className="data-actions">
+        <Button variant="secondary" icon={<LuRefreshCw />} onClick={updates.check} disabled={busy}>Check for updates</Button>
+        {view.action && (
+          <Button variant="primary" onClick={view.action === "install" ? updates.install : updates.download}>{view.label}</Button>
+        )}
+      </div>
+      {view.text && (
+        <div className="update-status" role="status">
+          <span>{view.text}</span>
+          {view.progress != null && <ProgressBar value={view.progress} label="Update download" />}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 export default function SettingsPage({ themeMode, onThemeMode }) {
   const {
     profile, updateProfile, calendars, prefs, setPref, exportData, importData, eraseAll,
@@ -337,6 +378,8 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
           <div className="form-note" role="status">{restoreMsg}</div>
         </Reveal>
       </Section>
+
+      <AboutSection />
     </div>
   );
 }
