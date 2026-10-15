@@ -7,6 +7,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { startServer, DEFAULT_PORT, DEFAULT_HOST } from "./server.js";
+import { setupUpdates } from "./updater.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -18,6 +19,9 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
+  // Registered before the window opens: the preload asks for update support synchronously.
+  const updates = setupUpdates(() => mainWindow);
+
   app.on("second-instance", () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
@@ -95,6 +99,7 @@ if (!gotTheLock) {
     }
 
     createWindow();
+    updates.checkSoon();
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
