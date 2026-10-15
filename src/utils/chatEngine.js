@@ -2,50 +2,8 @@ import { format, addDays, startOfDay, parseISO } from "date-fns";
 import { stripMarkdown } from "./stripMarkdown.js";
 import { TOOLS, checkTool } from "./assistantTools.js";
 import { isTaskDone } from "./events.js";
-
-const API_KEY_STORAGE = "calendash-openai-key";
-const MODEL_STORAGE = "calendash-ai-model";
-
-/** Used until a model is chosen in the chat settings. */
-export const DEFAULT_MODELS = { openai: "gpt-4o-mini", github: "gpt-4o" };
-
-export function getApiKey() {
-  return localStorage.getItem(API_KEY_STORAGE) || "";
-}
-
-export function setApiKey(key) {
-  localStorage.setItem(API_KEY_STORAGE, key);
-}
-
-export function clearApiKey() {
-  localStorage.removeItem(API_KEY_STORAGE);
-}
-
-function isGitHubPAT(key) {
-  return key.startsWith("github_pat_") || key.startsWith("ghp_");
-}
-
-export function getProvider() {
-  const key = getApiKey();
-  if (!key) return null;
-  return isGitHubPAT(key) ? "github" : "openai";
-}
-
-/** The model chosen in settings, or the provider's default. */
-export function getModel(provider = getProvider()) {
-  return localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODELS[provider] || DEFAULT_MODELS.openai;
-}
-
-/** Saves the model name; an empty value goes back to the default. */
-export function setModel(name) {
-  const v = (name || "").trim();
-  if (v) localStorage.setItem(MODEL_STORAGE, v);
-  else localStorage.removeItem(MODEL_STORAGE);
-}
-
-export function getSavedModel() {
-  return localStorage.getItem(MODEL_STORAGE) || "";
-}
+import { getSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs } from "./aiSource.js";
+import { GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "../../server/ai/providers.js";
 
 /* ── Context snapshot for the AI ── */
 
@@ -86,18 +44,6 @@ function buildContext(data) {
 
 /* ─── AI call with tool support ─── */
 
-const AI_TIMEOUT = 60000;
-
-async function apiFetch(url, body, signal) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${getApiKey()}` },
-    body: JSON.stringify(body),
-    signal,
-  });
-  return res;
-}
-
 /** Turns the model's tool calls into proposals the user confirms. Nothing is run here. */
 export function toProposals(toolCalls, store) {
   return (toolCalls || []).map((call, i) => {
@@ -122,15 +68,19 @@ export function toProposals(toolCalls, store) {
 }
 
 /**
- * Asks the model. Returns { text, proposals } where proposals are changes
- * waiting for the user's confirmation, or { error }.
+ * Asks the chosen AI (through CalenDash's local server). Returns
+ * { text, proposals } where proposals are changes waiting for the user's
+ * confirmation, or { error }.
  */
 export async function askAI(messages, store) {
-  const apiKey = getApiKey();
-  if (!apiKey) return { error: "No API key found. Add one in settings." };
+  const source = getSource();
+  if (!isSourceReady(source)) {
+    return { error: source.provider === GITHUB_RETIRED ? GITHUB_RETIRED_MESSAGE : "Choose an AI source in Copilot settings." };
+  }
 
+  const timeoutMs = chatTimeoutMs(source);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   const data = store || {};
   const ctx = buildContext(data);
@@ -150,54 +100,32 @@ Rules:
 - If a request is unclear (which task? what day?), ask a short question instead of guessing.
 - Do not mention that you are an AI.`;
 
-  const provider = isGitHubPAT(apiKey) ? "github" : "openai";
-  const url = provider === "github"
-    ? "https://models.inference.ai.azure.com/chat/completions"
-    : "https://api.openai.com/v1/chat/completions";
-
   const history = [];
   const recent = messages.slice(-12);
   for (const m of recent) {
     history.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.historyText ?? m.text });
   }
 
-  const requestBody = {
-    model: getModel(provider),
-    messages: [{ role: "system", content: systemPrompt }, ...history],
-    tools: TOOLS,
-    tool_choice: "auto",
-    max_tokens: 600,
-    temperature: 0.3,
-  };
-
   try {
-    const res = await apiFetch(url, requestBody, ctrl.signal);
+    const res = await fetch("/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CalenDash": "1" },
+      body: JSON.stringify({ source: toRequestSource(source), system: systemPrompt, messages: history, tools: TOOLS }),
+      signal: ctrl.signal,
+    });
     clearTimeout(timer);
-
-    if (!res.ok) {
-      const err = await res.text();
-      if (res.status === 401 || res.status === 403) {
-        if (provider === "github") return { error: "GitHub PAT needs `models:read` scope. Create a new fine-grained PAT at github.com/settings/tokens" };
-        return { error: "Invalid API key" };
-      }
-      if (res.status === 404 || /model/i.test(err)) {
-        return { error: `The model "${requestBody.model}" isn't available with this key. Change it in Copilot settings.` };
-      }
-      return { error: `API error ${res.status}: ${err.slice(0, 100)}` };
-    }
-
-    const body = await res.json();
-    const msg = body.choices?.[0]?.message || {};
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.error) return { error: body.error || `Copilot couldn't get an answer (error ${res.status}).` };
     return {
-      text: stripMarkdown((msg.content || "").trim()),
-      proposals: toProposals(msg.tool_calls, data),
+      text: stripMarkdown((body.text || "").trim()),
+      proposals: toProposals(fromRelayToolCalls(body.toolCalls), data),
     };
   } catch (e) {
     clearTimeout(timer);
     if (e.name === "AbortError") {
-      return { error: "Request timed out after 60s. The API may be unreachable. Try:\n- Check your internet connection\n- Verify the API key is correct\n- Try switching to a different key" };
+      return { error: `No answer after ${timeoutMs / 1000} seconds. Check your internet connection, or try another AI source in Copilot settings.` };
     }
-    return { error: `Error: ${e.message}` };
+    return { error: "Couldn't reach CalenDash's local server. Is CalenDash still running?" };
   }
 }
 

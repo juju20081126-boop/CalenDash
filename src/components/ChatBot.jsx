@@ -6,9 +6,10 @@ import {
   LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
 import {
-  processQuery, askAI, getApiKey, setApiKey, clearApiKey, getProvider,
-  getModel, getSavedModel, setModel, DEFAULT_MODELS,
+  processQuery, askAI,
 } from "../utils/chatEngine.js";
+import { getSource, saveSource, clearSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
+import { guessProvider, getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "../../server/ai/providers.js";
 import { executeTool } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
 import { Button, IconButton } from "./ui.jsx";
@@ -109,15 +110,15 @@ export default function ChatBot() {
   const store = useData();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([
-    { role: "assistant", text: getApiKey() ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Add an API key in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
+    { role: "assistant", text: isSourceReady(getSource()) ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Choose an AI source in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [showKeyInput, setShowKeyInput] = useState(false);
-  const [keyInput, setKeyInput] = useState(getApiKey());
-  const [modelInput, setModelInput] = useState(getSavedModel());
-  const [aiMode, setAiMode] = useState(!!getApiKey());
-  const [provider, setProvider] = useState(getProvider());
+  const [source, setSource] = useState(getSource);
+  const [keyInput, setKeyInput] = useState(() => getSource().apiKey);
+  const [modelInput, setModelInput] = useState(() => getSource().model);
+  const aiMode = isSourceReady(source);
   const [keyError, setKeyError] = useState("");
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -198,20 +199,21 @@ export default function ChatBot() {
   const saveApiKey = () => {
     const k = keyInput.trim();
     if (!k) { setKeyError("Enter a key"); return; }
-    setApiKey(k);
-    setModel(modelInput);
-    setAiMode(true);
-    setProvider(getProvider());
+    const provider = guessProvider(k);
+    if (provider === GITHUB_RETIRED) { setKeyError(GITHUB_RETIRED_MESSAGE); return; }
+    if (provider === "custom") { setKeyError("CalenDash doesn't recognize this key. Check that you copied all of it."); return; }
+    saveSource({ kind: "key", apiKey: k, provider, model: modelInput });
+    const next = getSource();
+    setSource(next);
     setShowKeyInput(false);
     setKeyError("");
-    const prov = getProvider() === "github" ? "GitHub" : "OpenAI";
-    addMessage({ role: "assistant", text: `${prov} connected (model ${getModel()}). I can answer questions and, once you confirm, add or change tasks, events and to-dos.`, type: "help" });
+    addMessage({ role: "assistant", text: `${sourceLabel(next)} connected. I can answer questions and, once you confirm, add or change tasks, events and to-dos.`, type: "help" });
   };
 
   const removeKey = () => {
-    clearApiKey();
-    setAiMode(false);
-    setProvider(null);
+    clearSource();
+    setSource(getSource());
+    setModelInput("");
     setKeyInput("");
     setShowKeyInput(false);
     addMessage({ role: "assistant", text: "API key removed. Switched to local mode.", type: "help" });
@@ -223,9 +225,7 @@ export default function ChatBot() {
     ]);
   };
 
-  const status = aiMode
-    ? `${provider === "github" ? "GitHub Models" : "OpenAI"} · ${getModel(provider)}`
-    : "AI off · add a key in settings";
+  const status = sourceLabel(source);
 
   return (
     <>
@@ -275,12 +275,12 @@ export default function ChatBot() {
 
             <Reveal show={showKeyInput} className="chat-settings">
               <div className="chat-settings-inner">
-                <label className="chat-settings-label" htmlFor="chat-key"><LuKeyRound /> API key (OpenAI or GitHub token)</label>
+                <label className="chat-settings-label" htmlFor="chat-key"><LuKeyRound /> API key</label>
                 <input
                   id="chat-key"
                   className="input input-sm"
                   type="password"
-                  placeholder="sk-… or github_pat_…"
+                  placeholder="Paste your AI provider's API key"
                   value={keyInput}
                   onChange={(e) => { setKeyInput(e.target.value); setKeyError(""); }}
                 />
@@ -288,14 +288,14 @@ export default function ChatBot() {
                 <input
                   id="chat-model"
                   className="input input-sm"
-                  placeholder={`Default: ${DEFAULT_MODELS[getProvider() || "openai"]}`}
+                  placeholder={`Default: ${getProvider(guessProvider(keyInput))?.defaultModel || "required"}`}
                   value={modelInput}
                   onChange={(e) => setModelInput(e.target.value)}
                 />
                 {keyError && <div className="chat-key-error">{keyError}</div>}
                 <div className="chat-settings-actions">
                   <Button variant="primary" size="sm" onClick={saveApiKey}>Save key</Button>
-                  {getApiKey() && <Button variant="ghost-danger" size="sm" onClick={removeKey}>Remove key</Button>}
+                  {source.kind && <Button variant="ghost-danger" size="sm" onClick={removeKey}>Remove key</Button>}
                 </div>
               </div>
             </Reveal>
