@@ -30,6 +30,7 @@ let recordFile;
 afterEach(() => {
   delete process.env.FAKE_AGENT_MODE;
   delete process.env.FAKE_AGENT_RECORD;
+  if (recordFile) fs.rmSync(recordFile, { force: true });
 });
 
 function setMode(mode) {
@@ -237,4 +238,41 @@ test("Antigravity's note says it can still run sandboxed commands", () => {
   assert.equal(typeof agy.readOnlyNote, "string");
   assert.match(agy.readOnlyNote, /command/i);
   assert.equal(AGENTS.find((a) => a.id === "claude").readOnlyNote, false);
+});
+
+test("fast mode lowers thinking effort and starts Claude Code without your customizations", () => {
+  const run = (id, opts = {}) => AGENTS.find((a) => a.id === id).buildRun({ model: "", schemaPath: "/tmp/s.json", schemaJson: "{}", cwd: "/tmp/x", ...opts }).args;
+  const pair = (args, flag) => args.slice(args.indexOf(flag), args.indexOf(flag) + 2);
+
+  assert.deepEqual(pair(run("claude", { fast: true }), "--effort"), ["--effort", "low"]);
+  assert.ok(run("claude", { fast: true }).includes("--safe-mode"));
+  assert.ok(!run("claude", { fast: true }).includes("--bare"), "--bare would drop the user's Claude sign-in");
+  assert.deepEqual(pair(run("codex", { fast: true }), "-c"), ["-c", 'model_reasoning_effort="low"']);
+  assert.deepEqual(pair(run("agy", { fast: true }), "--effort"), ["--effort", "low"]);
+  assert.ok(!run("agy", { fast: true, model: "gemini-3.8-flash-high" }).includes("--effort"), "an Antigravity model id already carries its effort");
+
+  for (const id of ["claude", "codex", "agy"]) {
+    const slow = run(id);
+    assert.ok(!slow.includes("--effort") && !slow.includes("--safe-mode") && !slow.includes('model_reasoning_effort="low"'), `${id} without fast mode is unchanged`);
+  }
+});
+
+test("old agent folders left behind (e.g. locked by a hook) are swept, recent ones are kept", async () => {
+  const { sweepStaleAgentDirs } = await import("../server/ai.js");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "calendash-sweep-"));
+  try {
+    const old = path.join(root, "calendash-agent-old");
+    const recent = path.join(root, "calendash-agent-new");
+    const other = path.join(root, "someone-elses-folder");
+    for (const d of [old, recent, other]) fs.mkdirSync(path.join(d, ".remember"), { recursive: true });
+    const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
+    fs.utimesSync(old, twoHoursAgo, twoHoursAgo);
+    fs.utimesSync(other, twoHoursAgo, twoHoursAgo);
+    await sweepStaleAgentDirs({ dir: root, olderThanMs: 3600 * 1000 });
+    assert.equal(fs.existsSync(old), false);
+    assert.equal(fs.existsSync(recent), true);
+    assert.equal(fs.existsSync(other), true, "only CalenDash's own folders are touched");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

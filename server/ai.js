@@ -25,6 +25,26 @@ import { runAgent } from "./ai/runAgent.js";
 const MAX_BODY = 2 * 1024 * 1024;
 /** Agents with big default models can think for over a minute before answering. */
 export const AGENT_TIMEOUT_MS = 180000;
+const AGENT_DIR_PREFIX = "calendash-agent-";
+
+/** Removes agent folders an earlier run couldn't delete (e.g. a hook in the agent's setup still held them). */
+export async function sweepStaleAgentDirs({ dir = os.tmpdir(), olderThanMs = 3600 * 1000 } = {}) {
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return;
+  }
+  await Promise.all(names.filter((n) => n.startsWith(AGENT_DIR_PREFIX)).map(async (n) => {
+    const p = path.join(dir, n);
+    try {
+      const st = await fs.stat(p);
+      if (st.isDirectory() && Date.now() - st.mtimeMs > olderThanMs) await fs.rm(p, { recursive: true, force: true });
+    } catch {
+      /* still in use: try again next start */
+    }
+  }));
+}
 const DETECT_CACHE_MS = 60 * 1000;
 const MODELS_CACHE_MS = 5 * 60 * 1000;
 const ROLES = new Set(["user", "assistant"]);
@@ -91,6 +111,7 @@ export function createAiHandler(options = {}) {
   const find = options.find || ((name) => findProgram(name));
   const agentTimeoutMs = options.agentTimeoutMs ?? AGENT_TIMEOUT_MS;
   let detectCache = null;
+  if (options.sweep !== false) sweepStaleAgentDirs().catch(() => {});
   const modelsCache = new Map();
 
   /** Sends one chat to an HTTP API and turns the answer into { text, toolCalls }. */
@@ -198,7 +219,7 @@ export function createAiHandler(options = {}) {
   async function chatWithAgent(source, chat, res) {
     const { agent, program } = installedAgent(source.agent);
     const toolNames = chat.tools.map((t) => t.function?.name).filter(Boolean);
-    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "calendash-agent-"));
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), AGENT_DIR_PREFIX));
     const ctrl = new AbortController();
     const onClose = () => { if (!res.writableEnded) ctrl.abort(); };
     res.on("close", onClose);
@@ -232,7 +253,10 @@ export function createAiHandler(options = {}) {
     } finally {
       res.off("close", onClose);
       // Retries: on Windows an agent that just exited can hold the folder for a moment.
-      await fs.rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+      await fs.rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {
+        // Still held (often by a hook in the agent's own setup): try once more shortly; the start-up sweep is the backstop.
+        setTimeout(() => fs.rm(cwd, { recursive: true, force: true }).catch(() => {}), 15000).unref();
+      });
     }
   }
 

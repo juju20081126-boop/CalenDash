@@ -47,3 +47,12 @@ test("tasks and CalenDash's own events are still included", () => {
   assert.deepEqual(ctx.events.map((e) => e.title), ["Study group"]);
   assert.equal(ctx.name, "Justin");
 });
+
+test("Copilot's system prompt carries the date, the planner snapshot and the subscribed-calendar rule", async () => {
+  const { buildSystemPrompt } = await import("../src/utils/chatEngine.js");
+  const prompt = buildSystemPrompt(buildContext(base, NOW), NOW);
+  assert.match(prompt, /Thursday, 2026-10-15/);
+  assert.match(prompt, /Current data: \{/);
+  assert.match(prompt, /Physics lab report due/);
+  assert.match(prompt, /subscribed_events come from calendars/);
+});

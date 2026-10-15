@@ -30,6 +30,24 @@ export function toProposals(toolCalls, store) {
   });
 }
 
+/** Copilot's instructions plus the planner snapshot, sent with every message. */
+export function buildSystemPrompt(ctx, now = new Date()) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `You are Copilot, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
+Right now it is ${format(now, "EEEE, yyyy-MM-dd, h:mm a")} (${zone}).
+
+Current data: ${JSON.stringify(ctx)}
+
+Rules:
+- Be concise. No markdown, no bold, no symbols, no italics.
+- For lists, use simple dashes.
+- To add, change, complete or delete tasks, events or to-dos, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes.
+- subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them.
+- Use ids and uids exactly as they appear in the data. Work out dates like "Friday" from today's date; "Friday" means the next one coming up.
+- If a request is unclear (which task? what day?), ask a short question instead of guessing.
+- Do not mention that you are an AI.`;
+}
+
 /**
  * Asks the chosen AI (through CalenDash's local server). Returns
  * { text, proposals } where proposals are changes waiting for the user's
@@ -46,23 +64,7 @@ export async function askAI(messages, store) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   const data = store || {};
-  const ctx = buildContext(data);
-  const now = new Date();
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-  const systemPrompt = `You are Copilot, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
-Right now it is ${format(now, "EEEE, yyyy-MM-dd, h:mm a")} (${zone}).
-
-Current data: ${JSON.stringify(ctx)}
-
-Rules:
-- Be concise. No markdown, no bold, no symbols, no italics.
-- For lists, use simple dashes.
-- To add, change, complete or delete tasks, events or to-dos, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes.
-- subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them.
-- Use ids and uids exactly as they appear in the data. Work out dates like "Friday" from today's date; "Friday" means the next one coming up.
-- If a request is unclear (which task? what day?), ask a short question instead of guessing.
-- Do not mention that you are an AI.`;
+  const systemPrompt = buildSystemPrompt(buildContext(data));
 
   const history = [];
   const recent = messages.slice(-12);

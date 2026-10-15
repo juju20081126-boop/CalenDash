@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -25,8 +25,12 @@ IF EXIST "%dp0%\\node.exe" (\r
 endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${scriptRel}" %*\r
 `;
 
+const roots = [];
+after(() => Promise.all(roots.map((r) => fs.rm(r, { recursive: true, force: true }))));
+
 async function tempDir(name) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "calendash-find-"));
+  roots.push(root);
   const dir = path.join(root, name);
   await fs.mkdir(dir, { recursive: true });
   return dir;

@@ -248,8 +248,11 @@ export const AGENTS = [
     program: "claude",
     readOnlyNote: false, // --tools "" switches every tool off
     listModels: fixed(["fable", "opus", "sonnet", "haiku"]),
-    buildRun: ({ model, schemaJson }) => ({
-      args: ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--json-schema", schemaJson, ...withModel("--model", model)],
+    // fast: low thinking effort, and --safe-mode skips the user's plugins, hooks, MCP servers and CLAUDE.md
+    // (--bare would be quicker still, but it ignores the user's Claude sign-in).
+    buildRun: ({ model, schemaJson, fast }) => ({
+      args: ["-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--json-schema", schemaJson,
+        ...(fast ? ["--effort", "low", "--safe-mode"] : []), ...withModel("--model", model)],
     }),
   },
   {
@@ -258,10 +261,11 @@ export const AGENTS = [
     program: "codex",
     readOnlyNote: true,
     listModels: async () => codexModels(),
-    buildRun: ({ model, schemaPath, cwd }) => {
+    buildRun: ({ model, schemaPath, cwd, fast }) => {
       const outputFile = path.join(cwd, "last-message.txt");
       return {
-        args: ["exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "-C", cwd, "--output-schema", schemaPath, "--output-last-message", outputFile, ...withModel("-m", model), "-"],
+        args: ["exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "-C", cwd, "--output-schema", schemaPath, "--output-last-message", outputFile,
+          ...(fast ? ["-c", 'model_reasoning_effort="low"'] : []), ...withModel("-m", model), "-"],
         outputFile,
       };
     },
@@ -285,8 +289,10 @@ export const AGENTS = [
     listModels: (run) => run(["models"]).then((r) => parseModelLines(r.stdout)),
     // -p needs its prompt attached, so the prompt goes on stdin as one stream-json message instead.
     stdin: (prompt) => `${JSON.stringify({ event: "user", message: { role: "user", content: prompt } })}\n`,
-    buildRun: ({ model, schemaPath }) => ({
-      args: ["-p=", "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "plan", "--sandbox", "--json-schema", schemaPath, ...withModel("--model", model)],
+    // Antigravity model ids carry their own effort (e.g. "-low"), so fast mode only applies to the default model.
+    buildRun: ({ model, schemaPath, fast }) => ({
+      args: ["-p=", "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "plan", "--sandbox", "--json-schema", schemaPath,
+        ...(fast && !model ? ["--effort", "low"] : []), ...withModel("--model", model)],
     }),
   },
   {
