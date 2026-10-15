@@ -188,3 +188,53 @@ test("every real agent runs in its read-only mode and never gets the prompt as a
     assert.equal(args.includes("--yolo"), false, agent.id);
   }
 });
+
+test("an agent's real error is shown, not a warning printed before it", async () => {
+  setMode("fail-noisy");
+  await withRelay({}, async (base) => {
+    const { error } = await (await chat(base)).json();
+    assert.match(error, /^Fake Agent stopped with an error: Error authenticating: IneligibleTierError/);
+  });
+});
+
+test("an error the agent prints as JSON on stdout is shown", async () => {
+  setMode("fail-json");
+  await withRelay({}, async (base) => {
+    const { error } = await (await chat(base)).json();
+    assert.equal(error, "Fake Agent stopped with an error: Unexpected server error. Check server logs for details.");
+  });
+});
+
+test("an agent can wrap the prompt in its own stdin format", async () => {
+  setMode("json");
+  const wrapping = { ...fakeAdapter, id: "wrap", stdin: (prompt) => `${JSON.stringify({ event: "user", message: { role: "user", content: prompt } })}\n` };
+  await withRelay({ agents: [wrapping] }, async (base) => {
+    await call(base, "/chat", { source: { kind: "agent", agent: "wrap" }, system: "You are Copilot.", messages: [{ role: "user", content: "hi" }], tools: TOOLS });
+  });
+  const line = JSON.parse(readRecord().stdin.trim());
+  assert.equal(line.event, "user");
+  assert.match(line.message.content, /You are Copilot\./);
+});
+
+test("Antigravity gets its prompt as one stream-json message on stdin", () => {
+  const agy = AGENTS.find((a) => a.id === "agy");
+  const { args } = agy.buildRun({ model: "", schemaPath: "/tmp/s.json", schemaJson: "{}", cwd: "/tmp/x" });
+  assert.equal(args[0], "-p=");
+  assert.deepEqual(args.slice(args.indexOf("--input-format"), args.indexOf("--input-format") + 2), ["--input-format", "stream-json"]);
+  assert.deepEqual(args.slice(args.indexOf("--output-format"), args.indexOf("--output-format") + 2), ["--output-format", "stream-json"]);
+  assert.deepEqual(JSON.parse(agy.stdin("hello")), { event: "user", message: { role: "user", content: "hello" } });
+});
+
+test("the page waits longer than the server lets an agent run, so the agent's own error reaches the page", async () => {
+  const { AGENT_TIMEOUT_MS } = await import("../server/ai.js");
+  const { chatTimeoutMs } = await import("../src/utils/aiSource.js");
+  assert.ok(AGENT_TIMEOUT_MS >= 180000, "slow default models get at least 3 minutes");
+  assert.ok(chatTimeoutMs({ kind: "agent" }) > AGENT_TIMEOUT_MS);
+});
+
+test("Antigravity's note says it can still run sandboxed commands", () => {
+  const agy = AGENTS.find((a) => a.id === "agy");
+  assert.equal(typeof agy.readOnlyNote, "string");
+  assert.match(agy.readOnlyNote, /command/i);
+  assert.equal(AGENTS.find((a) => a.id === "claude").readOnlyNote, false);
+});

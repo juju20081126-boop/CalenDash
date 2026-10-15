@@ -2,7 +2,7 @@
  * A stand-in for an AI agent CLI, for testing server/ai/runAgent.js and the
  * agent chat route without a real agent.
  *
- *   FAKE_AGENT_MODE    json | wrapped | text | hang | fail | models
+ *   FAKE_AGENT_MODE    json | wrapped | text | hang | fail | fail-noisy | fail-json | models
  *   FAKE_AGENT_RECORD  file to write { argv, stdin, cwd, pid, files } into
  */
 import fs from "node:fs";
@@ -45,6 +45,12 @@ process.stdin.on("end", () => {
   } else if (mode === "fail") {
     process.stderr.write("boom: not logged in\nmore detail\n");
     process.exit(2);
+  } else if (mode === "fail-noisy") {
+    process.stderr.write("Warning: True color (24-bit) support not detected.\nError authenticating: IneligibleTierError: This client is no longer supported.\n    at setup (bundle.js:1:1)\n");
+    process.exit(1);
+  } else if (mode === "fail-json") {
+    process.stdout.write(JSON.stringify({ type: "error", error: { name: "UnknownError", data: { message: "Unexpected server error. Check server logs for details." } } }) + "\n");
+    process.exit(1);
   } else if (mode === "hang") {
     setInterval(() => {}, 1000);
   }

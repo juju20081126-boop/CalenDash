@@ -18,11 +18,13 @@ import { isLocalHostHeader } from "./icsProxy.js";
 import { getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "./ai/providers.js";
 import { FORMATS } from "./ai/formats.js";
 import { detectOllama, OLLAMA_URL } from "./ai/ollama.js";
-import { AGENTS, answerSchema, buildAgentPrompt, readAnswer, fallbackText } from "./ai/agents.js";
+import { AGENTS, answerSchema, buildAgentPrompt, readAnswer, fallbackText, agentErrorMessage } from "./ai/agents.js";
 import { findProgram, agentEnv } from "./ai/findProgram.js";
 import { runAgent } from "./ai/runAgent.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
+/** Agents with big default models can think for over a minute before answering. */
+export const AGENT_TIMEOUT_MS = 180000;
 const DETECT_CACHE_MS = 60 * 1000;
 const MODELS_CACHE_MS = 5 * 60 * 1000;
 const ROLES = new Set(["user", "assistant"]);
@@ -87,7 +89,7 @@ export function createAiHandler(options = {}) {
   const baseUrls = options.providerBaseUrls || {};
   const agents = options.agents || AGENTS;
   const find = options.find || ((name) => findProgram(name));
-  const agentTimeoutMs = options.agentTimeoutMs ?? 120000;
+  const agentTimeoutMs = options.agentTimeoutMs ?? AGENT_TIMEOUT_MS;
   let detectCache = null;
   const modelsCache = new Map();
 
@@ -209,7 +211,7 @@ export function createAiHandler(options = {}) {
       const run = await runAgent({
         command: program.command,
         args: [...program.prefixArgs, ...args],
-        stdin: buildAgentPrompt(chat),
+        stdin: agent.stdin ? agent.stdin(buildAgentPrompt(chat)) : buildAgentPrompt(chat),
         cwd,
         timeoutMs: agentTimeoutMs,
         env: agentEnv({ command: program.command }),
@@ -223,13 +225,14 @@ export function createAiHandler(options = {}) {
         return { text: answer.reply, toolCalls: answer.actions.map((a, i) => ({ id: `agent-${i}`, name: a.tool, arguments: a.args_json })) };
       }
       if (run.code !== 0) {
-        const firstLine = run.stderr.trim().split(/\r?\n/)[0] || `exit code ${run.code}`;
-        throw new HttpError(502, `${agent.label} stopped with an error: ${firstLine}`);
+        const detail = agentErrorMessage(run.stderr, run.stdout) || `exit code ${run.code}`;
+        throw new HttpError(502, `${agent.label} stopped with an error: ${detail}`);
       }
       return { text: fallbackText(fileOutput || run.stdout) || `${agent.label} didn't answer.`, toolCalls: [] };
     } finally {
       res.off("close", onClose);
-      await fs.rm(cwd, { recursive: true, force: true }).catch(() => {});
+      // Retries: on Windows an agent that just exited can hold the folder for a moment.
+      await fs.rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     }
   }
 

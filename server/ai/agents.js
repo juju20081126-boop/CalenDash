@@ -165,6 +165,33 @@ export function readAnswer(outputs, toolNames) {
   return null;
 }
 
+function errorText(value) {
+  if (!value || typeof value !== "object") return null;
+  if (typeof value.error === "string" && value.error) return value.error;
+  if (value.error && typeof value.error === "object") return value.error.data?.message || value.error.message || errorText(value.error);
+  for (const child of Object.values(value)) {
+    const text = errorText(child);
+    if (text) return text;
+  }
+  return null;
+}
+
+/**
+ * The line that explains why an agent failed: skips warnings and stack frames
+ * printed before it, and reads errors some agents print as JSON on stdout.
+ */
+export function agentErrorMessage(stderr, stdout) {
+  const lines = String(stderr || "").replace(ANSI, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    .filter((l) => !/^warn(ing)?\b/i.test(l) && !/^at\s/.test(l));
+  const line = lines.find((l) => /error|failed|denied|not (logged|signed) in|unauthori[sz]ed/i.test(l)) || lines[0];
+  if (line) return line.slice(0, 300);
+  for (const doc of jsonDocs(String(stdout || ""))) {
+    const text = errorText(doc);
+    if (text) return String(text).slice(0, 300);
+  }
+  return null;
+}
+
 /** Something readable to show when the agent didn't answer in JSON. */
 export function fallbackText(stdout) {
   try {
@@ -253,10 +280,13 @@ export const AGENTS = [
     id: "agy",
     label: AGENT_LABELS.agy,
     program: "agy",
-    readOnlyNote: true,
+    // Plan mode doesn't switch Antigravity's tools off: it can still run sandboxed commands, e.g. to list files.
+    readOnlyNote: "Plan mode: Antigravity can still run sandboxed commands, for example to list files. In testing it refused to change files or go online, but CalenDash can't switch its tools off.",
     listModels: (run) => run(["models"]).then((r) => parseModelLines(r.stdout)),
+    // -p needs its prompt attached, so the prompt goes on stdin as one stream-json message instead.
+    stdin: (prompt) => `${JSON.stringify({ event: "user", message: { role: "user", content: prompt } })}\n`,
     buildRun: ({ model, schemaPath }) => ({
-      args: ["-p", "--mode", "plan", "--sandbox", "--output-format", "json", "--json-schema", schemaPath, ...withModel("--model", model)],
+      args: ["-p=", "--input-format", "stream-json", "--output-format", "stream-json", "--mode", "plan", "--sandbox", "--json-schema", schemaPath, ...withModel("--model", model)],
     }),
   },
   {

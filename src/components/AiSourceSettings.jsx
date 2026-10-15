@@ -195,8 +195,13 @@ export default function AiSourceSettings({ source, onSaved, onRemoved }) {
                 <input className="input input-sm" aria-label="Model name" placeholder="Model name"
                   value={agentModel} onChange={(e) => setAgentModel(e.target.value)} />
               )}
+              <p className="chat-source-note">Smaller models (like Flash or Haiku) answer in seconds; bigger ones can take a minute or more.</p>
               {chosenAgent.readOnlyNote && (
-                <p className="chat-source-note">Read-only: this agent can read files on your computer, but can't change them or go online.</p>
+                <p className="chat-source-note">
+                  {typeof chosenAgent.readOnlyNote === "string"
+                    ? chosenAgent.readOnlyNote
+                    : "Read-only: this agent can read files on your computer, but can't change them or go online."}
+                </p>
               )}
             </>
           )}

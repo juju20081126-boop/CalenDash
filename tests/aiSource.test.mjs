@@ -95,7 +95,7 @@ test("fromRelayToolCalls turns the relay's tool calls into the shape toProposals
 });
 
 test("agents get longer to answer than API keys and Ollama", () => {
-  assert.equal(chatTimeoutMs({ kind: "agent" }), 130000);
+  assert.equal(chatTimeoutMs({ kind: "agent" }), 190000);
   assert.equal(chatTimeoutMs({ kind: "key" }), 70000);
   assert.equal(chatTimeoutMs({ kind: "ollama" }), 70000);
 });

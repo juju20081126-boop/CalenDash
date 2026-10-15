@@ -104,5 +104,5 @@ export function fromRelayToolCalls(toolCalls) {
 
 /** How long the page waits: agents start a program per message, so they get longer. */
 export function chatTimeoutMs(source) {
-  return source.kind === "agent" ? 130000 : 70000;
+  return source.kind === "agent" ? 190000 : 70000;
 }
