@@ -1,0 +1,190 @@
+import { test, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createAiHandler } from "../server/ai.js";
+import { AGENTS, answerSchema, parseAnswer, parseModelLines } from "../server/ai/agents.js";
+
+const FAKE = fileURLToPath(new URL("./fake-agent.mjs", import.meta.url));
+const TOOLS = [
+  { type: "function", function: { name: "add_task", description: "Add a task", parameters: { type: "object", properties: { title: { type: "string" } }, required: ["title"] } } },
+  { type: "function", function: { name: "delete_task", description: "Delete a task", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } },
+];
+
+/** A test adapter that drives tests/fake-agent.mjs through the real runner. */
+const fakeAdapter = {
+  id: "fake",
+  label: "Fake Agent",
+  program: "fake-agent",
+  readOnlyNote: true,
+  listModels: (run) => run(["models"]).then((r) => parseModelLines(r.stdout)),
+  buildRun: ({ model }) => ({ args: ["--model", model || "default", "&", "a b"] }),
+};
+const ghostAdapter = { ...fakeAdapter, id: "ghost", label: "Ghost", program: "ghost-agent" };
+const find = (name) => (name === "fake-agent" ? { command: process.execPath, prefixArgs: [FAKE] } : null);
+
+let recordFile;
+afterEach(() => {
+  delete process.env.FAKE_AGENT_MODE;
+  delete process.env.FAKE_AGENT_RECORD;
+});
+
+function setMode(mode) {
+  process.env.FAKE_AGENT_MODE = mode;
+  recordFile = path.join(os.tmpdir(), `calendash-fake-agent-${process.pid}-${Date.now()}.json`);
+  process.env.FAKE_AGENT_RECORD = recordFile;
+}
+const readRecord = () => JSON.parse(fs.readFileSync(recordFile, "utf8"));
+
+async function withRelay(options, fn) {
+  const server = await new Promise((resolve) => {
+    const s = http.createServer(createAiHandler({ agents: [fakeAdapter, ghostAdapter], find, ...options })).listen(0, "127.0.0.1", () => resolve(s));
+  });
+  try {
+    return await fn(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+const call = (base, p, body) => fetch(`${base}${p}`, {
+  method: body ? "POST" : "GET",
+  headers: { "Content-Type": "application/json", "X-CalenDash": "1" },
+  body: body ? JSON.stringify(body) : undefined,
+});
+const chat = (base, extra = {}) => call(base, "/chat", {
+  source: { kind: "agent", agent: "fake", model: "m1" },
+  system: "You are Copilot.",
+  messages: [{ role: "user", content: "add Lab" }],
+  tools: TOOLS,
+  ...extra,
+});
+
+test("the prompt goes in through stdin, arguments are passed without a shell, and the temp folder is removed", async () => {
+  setMode("json");
+  const big = "x".repeat(100 * 1024);
+  await withRelay({}, async (base) => {
+    const res = await chat(base, { messages: [{ role: "user", content: `add Lab ${big}` }] });
+    assert.equal(res.status, 200);
+  });
+  const rec = readRecord();
+  assert.deepEqual(rec.argv, ["--model", "m1", "&", "a b"]);
+  assert.ok(rec.stdin.includes(big), "the whole prompt arrives on stdin");
+  assert.ok(rec.stdin.includes("You are Copilot."));
+  assert.ok(rec.stdin.includes("add_task"), "the prompt lists the allowed actions");
+  assert.ok(!rec.argv.join(" ").includes("add Lab"), "the prompt is never an argument");
+  assert.ok(rec.files.includes("answer-schema.json"), "the answer schema is written into the agent's folder");
+  assert.equal(fs.existsSync(rec.cwd), false, "the temp folder is deleted afterwards");
+});
+
+test("an answer wrapped in color codes and prose is read, and invalid actions are dropped", async () => {
+  setMode("json");
+  await withRelay({}, async (base) => {
+    const res = await chat(base);
+    assert.deepEqual(await res.json(), { text: "Added.", toolCalls: [{ id: "agent-0", name: "add_task", arguments: '{"title":"Lab"}' }] });
+  });
+});
+
+test("an answer inside an agent's own JSON wrapper is read", async () => {
+  setMode("wrapped");
+  await withRelay({}, async (base) => {
+    const body = await (await chat(base)).json();
+    assert.equal(body.text, "Added.");
+    assert.equal(body.toolCalls.length, 1);
+  });
+});
+
+test("an answer that isn't JSON is shown as text with no proposed changes", async () => {
+  setMode("text");
+  await withRelay({}, async (base) => {
+    assert.deepEqual(await (await chat(base)).json(), { text: "I can't do JSON today.", toolCalls: [] });
+  });
+});
+
+test("an agent that exits with an error reports its first error line", async () => {
+  setMode("fail");
+  await withRelay({}, async (base) => {
+    const res = await chat(base);
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, "Fake Agent stopped with an error: boom: not logged in");
+  });
+});
+
+test("an agent that hangs is stopped at the time limit", async () => {
+  setMode("hang");
+  await withRelay({ agentTimeoutMs: 800 }, async (base) => {
+    const res = await chat(base);
+    assert.equal(res.status, 504);
+    assert.match((await res.json()).error, /Fake Agent didn't answer/);
+  });
+  const { pid } = readRecord();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.throws(() => process.kill(pid, 0), "the agent process is gone");
+});
+
+test("GET /detect lists installed and missing agents", async () => {
+  await withRelay({}, async (base) => {
+    const { agents } = await (await call(base, "/detect")).json();
+    assert.deepEqual(agents, [
+      { id: "fake", label: "Fake Agent", found: true, version: "fake-agent 1.2.3", readOnlyNote: true },
+      { id: "ghost", label: "Ghost", found: false, version: null, readOnlyNote: true },
+    ]);
+  });
+});
+
+test("GET /models lists an agent's models, and refuses unknown or missing agents", async () => {
+  await withRelay({}, async (base) => {
+    assert.deepEqual(await (await call(base, "/models?agent=fake")).json(), {
+      models: [{ id: "fast-1", label: "Fast One" }, { id: "smart-2", label: "Smart Two" }],
+    });
+    assert.equal((await call(base, "/models?agent=nope")).status, 400);
+    assert.equal((await call(base, "/models?agent=ghost")).status, 400);
+  });
+});
+
+test("a chat with an agent that isn't installed is refused", async () => {
+  await withRelay({}, async (base) => {
+    const res = await call(base, "/chat", { source: { kind: "agent", agent: "ghost" }, system: "s", messages: [], tools: TOOLS });
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /isn't installed/);
+  });
+});
+
+test("the answer schema is strict: every field required, nothing extra", () => {
+  const schema = answerSchema(["add_task", "delete_task"]);
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, ["reply", "actions"]);
+  const item = schema.properties.actions.items;
+  assert.equal(item.additionalProperties, false);
+  assert.deepEqual(item.required, ["tool", "args_json"]);
+  assert.deepEqual(item.properties.tool.enum, ["add_task", "delete_task"]);
+});
+
+test("parseAnswer finds the answer object and ignores braces inside strings", () => {
+  const text = 'note {not json} then {"reply":"Use {braces} fine","actions":[]} trailing }';
+  assert.deepEqual(parseAnswer(text, ["add_task"]), { reply: "Use {braces} fine", actions: [] });
+  assert.equal(parseAnswer("no json here", ["add_task"]), null);
+});
+
+test("every real agent runs in its read-only mode and never gets the prompt as an argument", () => {
+  const readOnlyFlags = {
+    claude: ["--tools", ""],
+    codex: ["--sandbox", "read-only"],
+    gemini: ["--approval-mode", "plan"],
+    agy: ["--mode", "plan"],
+    opencode: ["--agent", "plan"],
+  };
+  assert.deepEqual(AGENTS.map((a) => a.id), Object.keys(readOnlyFlags));
+  for (const agent of AGENTS) {
+    const { args } = agent.buildRun({ model: "", schemaPath: "/tmp/s.json", schemaJson: "{}", cwd: "/tmp/x" });
+    const [flag, value] = readOnlyFlags[agent.id];
+    const at = args.indexOf(flag);
+    assert.ok(at >= 0 && args[at + 1] === value, `${agent.id} uses ${flag} ${JSON.stringify(value)}`);
+    assert.equal(args.includes("--dangerously-skip-permissions"), false, agent.id);
+    assert.equal(args.includes("--yolo"), false, agent.id);
+  }
+});

@@ -3,19 +3,28 @@
  * desktop app's server).
  *
  *   GET  /api/ai/detect                                     -> { ollama: { running, models }, agents }
+ *   GET  /api/ai/models?agent=<id>                          -> { models: [{ id, label }] }
  *   POST /api/ai/chat   { source, system, messages, tools } -> { text, toolCalls } | { error }
  *
  * The page sends every AI request here instead of straight to a provider, so
- * every provider works (many block requests from web pages) and the same path
- * can later reach a local model or an installed agent. Keys arrive with each
- * request and are never logged or written to disk.
+ * every provider works (many block requests from web pages), and so a local
+ * Ollama or an agent CLI installed on this computer can be used too. Keys
+ * arrive with each request and are never logged or written to disk.
  */
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { isLocalHostHeader } from "./icsProxy.js";
 import { getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "./ai/providers.js";
 import { FORMATS } from "./ai/formats.js";
 import { detectOllama, OLLAMA_URL } from "./ai/ollama.js";
+import { AGENTS, answerSchema, buildAgentPrompt, readAnswer, fallbackText } from "./ai/agents.js";
+import { findProgram } from "./ai/findProgram.js";
+import { runAgent } from "./ai/runAgent.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
+const DETECT_CACHE_MS = 60 * 1000;
+const MODELS_CACHE_MS = 5 * 60 * 1000;
 const ROLES = new Set(["user", "assistant"]);
 
 class HttpError extends Error {
@@ -76,6 +85,11 @@ export function createAiHandler(options = {}) {
   const ollamaUrl = (options.ollamaUrl || OLLAMA_URL).replace(/\/+$/, "");
   // Test-only: point a provider at a fake server.
   const baseUrls = options.providerBaseUrls || {};
+  const agents = options.agents || AGENTS;
+  const find = options.find || ((name) => findProgram(name));
+  const agentTimeoutMs = options.agentTimeoutMs ?? 120000;
+  let detectCache = null;
+  const modelsCache = new Map();
 
   /** Sends one chat to an HTTP API and turns the answer into { text, toolCalls }. */
   async function callApi({ format, baseUrl, apiKey, model, label, chat, unreachable }) {
@@ -136,13 +150,100 @@ export function createAiHandler(options = {}) {
     });
   }
 
+  /* ── Agent CLIs ── */
+
+  function installedAgent(id) {
+    const agent = agents.find((a) => a.id === id);
+    if (!agent) throw new HttpError(400, "Choose an agent in Copilot settings.");
+    const program = find(agent.program);
+    if (!program) throw new HttpError(400, `${agent.label} isn't installed on this computer.`);
+    return { agent, program };
+  }
+
+  /** Runs a quick, prompt-free command such as "--version" or "models". */
+  const quickRun = (program, args, timeout) =>
+    runAgent({ command: program.command, args: [...program.prefixArgs, ...args], cwd: os.tmpdir(), timeoutMs: timeout });
+
+  async function detectAgents() {
+    if (detectCache && Date.now() - detectCache.at < DETECT_CACHE_MS) return detectCache.value;
+    const value = await Promise.all(agents.map(async (agent) => {
+      const program = find(agent.program);
+      let version = null;
+      if (program) {
+        const run = await quickRun(program, ["--version"], 8000);
+        version = run.stdout.trim().split(/\r?\n/)[0] || null;
+      }
+      return { id: agent.id, label: agent.label, found: !!program, version, readOnlyNote: agent.readOnlyNote };
+    }));
+    detectCache = { at: Date.now(), value };
+    return value;
+  }
+
+  async function listAgentModels(id) {
+    const { agent, program } = installedAgent(id);
+    const cached = modelsCache.get(id);
+    if (cached && Date.now() - cached.at < MODELS_CACHE_MS) return cached.models;
+    let models;
+    try {
+      models = await agent.listModels((args) => quickRun(program, args, 20000));
+    } catch {
+      models = [];
+    }
+    modelsCache.set(id, { at: Date.now(), models });
+    return models;
+  }
+
+  async function chatWithAgent(source, chat, res) {
+    const { agent, program } = installedAgent(source.agent);
+    const toolNames = chat.tools.map((t) => t.function?.name).filter(Boolean);
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), "calendash-agent-"));
+    const ctrl = new AbortController();
+    const onClose = () => { if (!res.writableEnded) ctrl.abort(); };
+    res.on("close", onClose);
+    try {
+      const schema = answerSchema(toolNames);
+      const schemaPath = path.join(cwd, "answer-schema.json");
+      await fs.writeFile(schemaPath, JSON.stringify(schema));
+      const model = String(source.model || "").trim();
+      const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd });
+      const run = await runAgent({
+        command: program.command,
+        args: [...program.prefixArgs, ...args],
+        stdin: buildAgentPrompt(chat),
+        cwd,
+        timeoutMs: agentTimeoutMs,
+        signal: ctrl.signal,
+      });
+      if (run.timedOut) throw new HttpError(504, `${agent.label} didn't answer within ${Math.round(agentTimeoutMs / 1000)} seconds.`);
+      if (run.spawnError) throw new HttpError(502, `${agent.label} couldn't be started: ${run.spawnError}`);
+      const fileOutput = outputFile ? await fs.readFile(outputFile, "utf8").catch(() => "") : "";
+      const answer = readAnswer([fileOutput, run.stdout], toolNames);
+      if (answer) {
+        return { text: answer.reply, toolCalls: answer.actions.map((a, i) => ({ id: `agent-${i}`, name: a.tool, arguments: a.args_json })) };
+      }
+      if (run.code !== 0) {
+        const firstLine = run.stderr.trim().split(/\r?\n/)[0] || `exit code ${run.code}`;
+        throw new HttpError(502, `${agent.label} stopped with an error: ${firstLine}`);
+      }
+      return { text: fallbackText(fileOutput || run.stdout) || `${agent.label} didn't answer.`, toolCalls: [] };
+    } finally {
+      res.off("close", onClose);
+      await fs.rm(cwd, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   async function route(req, res) {
     if (!isLocalHostHeader(req.headers.host) || req.headers["x-calendash"] !== "1") throw new HttpError(403, "Forbidden");
     const url = new URL(req.url, "http://localhost");
     const parts = url.pathname.replace(/^\/+|\/+$/g, "").split("/"); // after /api/ai
 
     if (parts[0] === "detect" && req.method === "GET") {
-      return send(res, 200, { ollama: await detectOllama({ baseUrl: ollamaUrl, fetchImpl }), agents: [] });
+      const [ollama, agentList] = await Promise.all([detectOllama({ baseUrl: ollamaUrl, fetchImpl }), detectAgents()]);
+      return send(res, 200, { ollama, agents: agentList });
+    }
+
+    if (parts[0] === "models" && req.method === "GET") {
+      return send(res, 200, { models: await listAgentModels(url.searchParams.get("agent")) });
     }
 
     if (parts[0] === "chat" && req.method === "POST") {
@@ -151,6 +252,7 @@ export function createAiHandler(options = {}) {
       const source = body.source || {};
       if (source.kind === "key") return send(res, 200, await chatWithKey(source, chat));
       if (source.kind === "ollama") return send(res, 200, await chatWithOllama(source, chat));
+      if (source.kind === "agent") return send(res, 200, await chatWithAgent(source, chat, res));
       throw new HttpError(400, "Choose an AI source in Copilot settings.");
     }
 
