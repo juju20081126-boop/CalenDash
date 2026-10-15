@@ -223,7 +223,7 @@ function AboutSection() {
 
   const status = updates.state?.status;
   const view = statusView(updates.state);
-  const busy = status === "checking" || status === "downloading" || status === "ready";
+  const busy = status === "checking" || status === "downloading" || status === "ready" || status === "installing";
   return (
     <Section title="About & updates" desc={title}>
       <div className="data-actions">

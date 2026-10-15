@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CHECK_ERROR, DOWNLOAD_ERROR, IDLE, UNSUPPORTED,
-  nextState, canCheck, canDownload, feedOverride,
+  nextState, canCheck, canDownload, canInstall, feedOverride,
 } from "../electron/updateState.js";
 
 const run = (events, start = IDLE) => events.reduce(nextState, start);
@@ -110,4 +110,31 @@ test("feedOverride rejects lookalikes, credentials, other protocols and junk", (
   ]) {
     assert.equal(feedOverride(bad), null, `should reject ${bad}`);
   }
+});
+
+test("restart is allowed once: ready becomes installing and a second click changes nothing", () => {
+  const ready = { status: "ready", version: "2.1.0" };
+  assert.equal(canInstall(ready), true);
+  const installing = nextState(ready, { type: "install" });
+  assert.deepEqual(installing, { status: "installing", version: "2.1.0" });
+  assert.equal(canInstall(installing), false);
+  assert.deepEqual(nextState(installing, { type: "install" }), installing);
+});
+
+test("nothing moves an installing app back", () => {
+  const installing = { status: "installing", version: "2.1.0" };
+  for (const event of [
+    { type: "checking" }, { type: "available", version: "2.2.0" }, { type: "not-available" },
+    { type: "download-start" }, { type: "progress", percent: 10 }, { type: "downloaded", version: "2.1.0" }, { type: "error" },
+  ]) {
+    assert.deepEqual(nextState(installing, event), installing, `after ${event.type}`);
+  }
+  assert.equal(canCheck(installing), false);
+  assert.equal(canDownload(installing), false);
+});
+
+test("install is ignored unless the update is ready", () => {
+  const available = { status: "available", version: "2.1.0" };
+  assert.equal(canInstall(available), false);
+  assert.deepEqual(nextState(available, { type: "install" }), available);
 });

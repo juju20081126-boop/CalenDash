@@ -47,3 +47,8 @@ test("settings status covers every state", () => {
   assert.deepEqual(statusView({ status: "error", during: "download", version: "2.1.0", message: DOWNLOAD_ERROR }), { text: DOWNLOAD_ERROR, action: "download", label: "Try again" });
   assert.deepEqual(statusView(null), { text: "" });
 });
+
+test("installing shows a restarting message with no button", () => {
+  assert.deepEqual(bannerView({ status: "installing", version: "2.1.0" }), { text: "Restarting to install…", version: "2.1.0" });
+  assert.deepEqual(statusView({ status: "installing", version: "2.1.0" }), { text: "Restarting to install CalenDash 2.1.0…" });
+});

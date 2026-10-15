@@ -10,10 +10,11 @@ export const IDLE = Object.freeze({ status: "idle" });
 export const UNSUPPORTED = Object.freeze({ status: "unsupported" });
 
 // Once a download has started, a new check must not throw its progress away.
-const BUSY = new Set(["downloading", "ready"]);
+const BUSY = new Set(["downloading", "ready", "installing"]);
 
 export function nextState(state, event) {
-  if (state.status === "unsupported") return state;
+  // Restarting into the new version is final: nothing (not even a second click) undoes it.
+  if (state.status === "unsupported" || state.status === "installing") return state;
   switch (event.type) {
     case "checking":
       return BUSY.has(state.status) ? state : { status: "checking" };
@@ -32,6 +33,8 @@ export function nextState(state, event) {
     }
     case "downloaded":
       return { status: "ready", version: event.version || state.version };
+    case "install":
+      return state.status === "ready" ? { status: "installing", version: state.version } : state;
     case "error":
       if (state.status === "ready" || state.status === "error") return state;
       return state.status === "downloading"
@@ -44,6 +47,10 @@ export function nextState(state, event) {
 
 export function canCheck(state) {
   return !BUSY.has(state.status) && state.status !== "checking" && state.status !== "unsupported";
+}
+
+export function canInstall(state) {
+  return state.status === "ready";
 }
 
 export function canDownload(state) {

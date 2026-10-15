@@ -6,7 +6,7 @@
 import { app, ipcMain } from "electron";
 import process from "node:process";
 import electronUpdater from "electron-updater";
-import { IDLE, UNSUPPORTED, nextState, canCheck, canDownload, feedOverride } from "./updateState.js";
+import { IDLE, UNSUPPORTED, nextState, canCheck, canDownload, canInstall, feedOverride } from "./updateState.js";
 
 const CHECK_DELAY_MS = 10_000;
 
@@ -76,7 +76,10 @@ export function setupUpdates(getWindow) {
   };
 
   const install = () => {
-    if (state.status === "ready") autoUpdater.quitAndInstall(true, true); // silent install, then reopen
+    // Only once: a second quitAndInstall can start a second installer that doesn't reopen the app.
+    if (!canInstall(state)) return state;
+    apply({ type: "install" });
+    autoUpdater.quitAndInstall(true, true); // silent install, then reopen
     return state;
   };
 

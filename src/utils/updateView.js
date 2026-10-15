@@ -8,6 +8,8 @@ export function bannerView(state) {
       return { text: `Downloading ${state.version}`, version: state.version, progress: state.percent };
     case "ready":
       return { text: "Ready to install", version: state.version, action: "install", label: "Restart to update" };
+    case "installing":
+      return { text: "Restarting to install…", version: state.version };
     case "error":
       // Check errors stay in Settings; only a failed download interrupts the page.
       return state.during === "download"
@@ -30,6 +32,8 @@ export function statusView(state) {
       return { text: `Downloading ${state.version}… ${state.percent}%`, progress: state.percent };
     case "ready":
       return { text: `CalenDash ${state.version} is ready to install.`, action: "install", label: "Restart to update" };
+    case "installing":
+      return { text: `Restarting to install CalenDash ${state.version}…` };
     case "error":
       return state.during === "download"
         ? { text: state.message, action: "download", label: "Try again" }

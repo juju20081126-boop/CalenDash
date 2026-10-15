@@ -47,6 +47,10 @@ On Windows, CalenDash checks for a new version each time it starts. When one is 
 reopens CalenDash. You can also check any time in **Settings → About & updates**. On Mac, the banner
 links to the download page instead (unsigned Mac apps can't update themselves).
 
+**Shipping an update (maintainers):** bump `version` in `package.json`, merge into `master`, tag `v<version>`
+and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml`. Publish the
+draft and installed apps offer it on their next launch. Full steps are in [HANDOFF.md](HANDOFF.md).
+
 ---
 
 ## Run from Source (Developers & Linux)
