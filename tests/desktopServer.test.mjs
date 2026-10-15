@@ -92,6 +92,27 @@ test("routes /api/ics and /api/google with prefix stripped", async () => {
   }
 });
 
+test("routes /api/ai with the prefix stripped", async () => {
+  const distDir = await makeTempDist();
+  let aiSawUrl = null;
+  const fakeAiHandler = (req, res) => {
+    aiSawUrl = req.url;
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ from: "ai" }));
+  };
+  const running = await startServer({ port: 0, host: "127.0.0.1", distDir, aiHandler: fakeAiHandler });
+  try {
+    const res = await fetch(`http://127.0.0.1:${running.port}/api/ai/chat`, { method: "POST", headers: { "X-CalenDash": "1" }, body: "{}" });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { from: "ai" });
+    assert.equal(aiSawUrl, "/chat");
+  } finally {
+    await running.close();
+    await fs.rm(distDir, { recursive: true, force: true });
+  }
+});
+
 test("rejects requests with non-localhost Host header", async () => {
   const distDir = await makeTempDist();
   const running = await startServer({ port: 0, host: "127.0.0.1", distDir });

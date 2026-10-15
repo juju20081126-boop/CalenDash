@@ -2,8 +2,8 @@
  * Desktop HTTP server for CalenDash.
  *
  * Plain Node HTTP server with no Electron imports, so node:test can test it directly.
- * Serves the built web app from dist/ with SPA fallback, and routes /api/ics and
- * /api/google to their respective handlers with the mount prefix stripped.
+ * Serves the built web app from dist/ with SPA fallback, and routes /api/ics,
+ * /api/google and /api/ai to their respective handlers with the mount prefix stripped.
  */
 import http from "node:http";
 import fs from "node:fs/promises";
@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createIcsHandler, isLocalHostHeader } from "../server/icsProxy.js";
 import { createGoogleHandler } from "../server/google.js";
+import { createAiHandler } from "../server/ai.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -45,6 +46,7 @@ export function createDesktopServer(options = {}) {
   const distDir = path.resolve(options.distDir || path.join(__dirname, "../dist"));
   const icsHandler = options.icsHandler || createIcsHandler();
   const googleHandler = options.googleHandler || createGoogleHandler(options.googleOptions || {});
+  const aiHandler = options.aiHandler || createAiHandler(options.aiOptions || {});
 
   const server = http.createServer(async (req, res) => {
     // 1. Host header validation
@@ -68,6 +70,11 @@ export function createDesktopServer(options = {}) {
     if (pathname === "/api/google" || pathname.startsWith("/api/google/")) {
       req.url = req.url.slice("/api/google".length) || "/";
       return googleHandler(req, res);
+    }
+
+    if (pathname === "/api/ai" || pathname.startsWith("/api/ai/")) {
+      req.url = req.url.slice("/api/ai".length) || "/";
+      return aiHandler(req, res);
     }
 
     // 3. Static files & SPA fallback

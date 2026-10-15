@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { icsProxy } from './server/icsProxy.js'
 import { googleSync } from './server/google.js'
+import { aiRelay } from './server/ai.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -21,6 +22,7 @@ export default defineConfig(({ mode }) => {
         apiBase: env.GOOGLE_API_BASE,
         tokenDir: env.GOOGLE_TOKEN_DIR,
       }),
+      aiRelay(),
     ],
   }
 })
