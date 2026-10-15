@@ -2,6 +2,7 @@
  * Local relay for Copilot's AI requests (dev + preview server, and the
  * desktop app's server).
  *
+ *   GET  /api/ai/detect                                     -> { ollama: { running, models }, agents }
  *   POST /api/ai/chat   { source, system, messages, tools } -> { text, toolCalls } | { error }
  *
  * The page sends every AI request here instead of straight to a provider, so
@@ -12,6 +13,7 @@
 import { isLocalHostHeader } from "./icsProxy.js";
 import { getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "./ai/providers.js";
 import { FORMATS } from "./ai/formats.js";
+import { detectOllama, OLLAMA_URL } from "./ai/ollama.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const ROLES = new Set(["user", "assistant"]);
@@ -71,11 +73,12 @@ function checkedBaseUrl(value) {
 export function createAiHandler(options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
   const timeoutMs = options.timeoutMs ?? 60000;
+  const ollamaUrl = (options.ollamaUrl || OLLAMA_URL).replace(/\/+$/, "");
   // Test-only: point a provider at a fake server.
   const baseUrls = options.providerBaseUrls || {};
 
   /** Sends one chat to an HTTP API and turns the answer into { text, toolCalls }. */
-  async function callApi({ format, baseUrl, apiKey, model, label, chat }) {
+  async function callApi({ format, baseUrl, apiKey, model, label, chat, unreachable }) {
     const { build, parse } = FORMATS[format];
     const { url, headers, body } = build({ baseUrl, apiKey, model, ...chat });
     const ctrl = new AbortController();
@@ -89,7 +92,7 @@ export function createAiHandler(options = {}) {
       if (ctrl.signal.aborted) {
         throw new HttpError(504, `${label} didn't answer within ${Math.max(1, Math.round(timeoutMs / 1000))} seconds.`);
       }
-      throw new HttpError(502, `Couldn't reach ${label}. Check your internet connection.`);
+      throw new HttpError(502, unreachable || `Couldn't reach ${label}. Check your internet connection.`);
     } finally {
       clearTimeout(timer);
     }
@@ -124,16 +127,30 @@ export function createAiHandler(options = {}) {
     return callApi({ format: provider.format, baseUrl, apiKey, model, label, chat });
   }
 
+  async function chatWithOllama(source, chat) {
+    const model = String(source.model || "").trim();
+    if (!model) throw new HttpError(400, "Choose an Ollama model in Copilot settings.");
+    return callApi({
+      format: "chat", baseUrl: `${ollamaUrl}/v1`, apiKey: "", model, label: "Ollama", chat,
+      unreachable: "Ollama isn't running. Start it, then try again.",
+    });
+  }
+
   async function route(req, res) {
     if (!isLocalHostHeader(req.headers.host) || req.headers["x-calendash"] !== "1") throw new HttpError(403, "Forbidden");
     const url = new URL(req.url, "http://localhost");
     const parts = url.pathname.replace(/^\/+|\/+$/g, "").split("/"); // after /api/ai
+
+    if (parts[0] === "detect" && req.method === "GET") {
+      return send(res, 200, { ollama: await detectOllama({ baseUrl: ollamaUrl, fetchImpl }), agents: [] });
+    }
 
     if (parts[0] === "chat" && req.method === "POST") {
       const body = await readJson(req);
       const chat = checkedChat(body);
       const source = body.source || {};
       if (source.kind === "key") return send(res, 200, await chatWithKey(source, chat));
+      if (source.kind === "ollama") return send(res, 200, await chatWithOllama(source, chat));
       throw new HttpError(400, "Choose an AI source in Copilot settings.");
     }
 
