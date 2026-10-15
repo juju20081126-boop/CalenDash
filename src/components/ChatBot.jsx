@@ -2,14 +2,14 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LuSparkles, LuX, LuArrowUp, LuSettings2, LuTrash2, LuMessageCircle,
-  LuKeyRound, LuCpu, LuCircleCheck, LuCircleX, LuCircleAlert,
+  LuCircleCheck, LuCircleX, LuCircleAlert,
   LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
 import {
   processQuery, askAI,
 } from "../utils/chatEngine.js";
-import { getSource, saveSource, clearSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
-import { guessProvider, getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "../../server/ai/providers.js";
+import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
+import AiSourceSettings from "./AiSourceSettings.jsx";
 import { executeTool } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
 import { Button, IconButton } from "./ui.jsx";
@@ -116,10 +116,7 @@ export default function ChatBot() {
   const [typing, setTyping] = useState(false);
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [source, setSource] = useState(getSource);
-  const [keyInput, setKeyInput] = useState(() => getSource().apiKey);
-  const [modelInput, setModelInput] = useState(() => getSource().model);
   const aiMode = isSourceReady(source);
-  const [keyError, setKeyError] = useState("");
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -196,27 +193,16 @@ export default function ChatBot() {
     }
   };
 
-  const saveApiKey = () => {
-    const k = keyInput.trim();
-    if (!k) { setKeyError("Enter a key"); return; }
-    const provider = guessProvider(k);
-    if (provider === GITHUB_RETIRED) { setKeyError(GITHUB_RETIRED_MESSAGE); return; }
-    if (provider === "custom") { setKeyError("CalenDash doesn't recognize this key. Check that you copied all of it."); return; }
-    saveSource({ kind: "key", apiKey: k, provider, model: modelInput });
-    const next = getSource();
+  const onSourceSaved = (next) => {
     setSource(next);
     setShowKeyInput(false);
-    setKeyError("");
     addMessage({ role: "assistant", text: `${sourceLabel(next)} connected. I can answer questions and, once you confirm, add or change tasks, events and to-dos.`, type: "help" });
   };
 
-  const removeKey = () => {
-    clearSource();
+  const onSourceRemoved = () => {
     setSource(getSource());
-    setModelInput("");
-    setKeyInput("");
     setShowKeyInput(false);
-    addMessage({ role: "assistant", text: "API key removed. Switched to local mode.", type: "help" });
+    addMessage({ role: "assistant", text: "AI turned off. Switched to local mode.", type: "help" });
   };
 
   const clearChat = () => {
@@ -274,30 +260,7 @@ export default function ChatBot() {
             </div>
 
             <Reveal show={showKeyInput} className="chat-settings">
-              <div className="chat-settings-inner">
-                <label className="chat-settings-label" htmlFor="chat-key"><LuKeyRound /> API key</label>
-                <input
-                  id="chat-key"
-                  className="input input-sm"
-                  type="password"
-                  placeholder="Paste your AI provider's API key"
-                  value={keyInput}
-                  onChange={(e) => { setKeyInput(e.target.value); setKeyError(""); }}
-                />
-                <label className="chat-settings-label" htmlFor="chat-model"><LuCpu /> Model</label>
-                <input
-                  id="chat-model"
-                  className="input input-sm"
-                  placeholder={`Default: ${getProvider(guessProvider(keyInput))?.defaultModel || "required"}`}
-                  value={modelInput}
-                  onChange={(e) => setModelInput(e.target.value)}
-                />
-                {keyError && <div className="chat-key-error">{keyError}</div>}
-                <div className="chat-settings-actions">
-                  <Button variant="primary" size="sm" onClick={saveApiKey}>Save key</Button>
-                  {source.kind && <Button variant="ghost-danger" size="sm" onClick={removeKey}>Remove key</Button>}
-                </div>
-              </div>
+              <AiSourceSettings key={String(showKeyInput)} source={source} onSaved={onSourceSaved} onRemoved={onSourceRemoved} />
             </Reveal>
 
             <div className="chat-body" ref={listRef}>
