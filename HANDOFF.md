@@ -74,7 +74,7 @@ Screenshots from the build are in the Antigravity agent's local session folder, 
 |---|---|:---:|---|
 | 1 | `npm test` passes (old tests + new server tests) | ✅ | 55/55 pass and lint is clean (re-run by Claude on Oct 15). |
 | 2 | Browser version unchanged | ⚠️ | The Vite plugins now wrap the same handlers and all tests pass. `npm run dev` / `start.bat` were reported working by the build agent but not re-checked independently. |
-| 3 | Windows installer works | ⚠️ | The installer was built, installed and uninstalled (the install folder is gone). `app.asar` contains only `dist/`, `electron/`, `server/`, `package.json` and zero `node_modules` (checked by Claude). **Missing:** screenshots of the shortcuts, the no-admin install, an iCal subscription loading and a second launch. The tested installer was version 1.0.0, built before the version bump. |
+| 3 | Windows installer works | ⚠️ | The installer was built, installed and uninstalled (the install folder is gone). `app.asar` contains only `dist/`, `electron/`, `server/`, `package.json`, and in `node_modules` only `electron-updater` and its dependencies, for in-app updates (checked by Claude on Oct 16; it held zero `node_modules` before updates were added). **Missing:** screenshots of the shortcuts, the no-admin install, an iCal subscription loading and a second launch. The tested installer was version 1.0.0, built before the version bump. |
 | 4 | Google sign-in works in the system browser with the built-in key | ❌ | **Not done.** `tests/googleE2E.test.mjs` passes against a fake Google server, but no real Google sign-in has happened in the desktop app (no token in the app-data folder). Needs step 2 and step 7 in section 4. |
 | 5 | A `v*` tag builds the `.exe` and `.dmg` into a draft release | ⚠️ | Workflows are committed but have never run. Needs a push. |
 | 6 | Download page detects the OS and shows first-open steps | ⚠️ | Built, with screenshots at desktop and 390 px in light and dark mode. Not live: the repo is private and Pages is off. The download button only finds files after a release is published. |
@@ -96,6 +96,12 @@ Screenshots from the build are in the Antigravity agent's local session folder, 
 9. **Make the repo public.** Re-run the history scan first if there are new commits.
 10. **Enable GitHub Pages** (Settings → Pages → Source: GitHub Actions), then re-run the "Deploy Pages" workflow.
 11. **Publish the draft release.** After this, the download page button and the in-app update banner can find it.
+
+**Shipping an update later:** bump `version` in `package.json` (for example `2.0.1`), commit, merge into
+`master`, tag `v2.0.1` from `master` and push the tag. CI builds a draft with the `.exe`, `latest.yml`
+and `.blockmap`; publish it. Installed Windows apps offer the update on their next launch. This only
+works once the repo is public and the release is published (drafts and private repos look like
+"Couldn't check for updates").
 
 > **Never share a local build from `release/`.** `npm run dist` compiles your personal `src/data` files into the app. Only distribute the builds GitHub Actions makes from a clean checkout.
 

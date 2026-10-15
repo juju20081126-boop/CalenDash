@@ -40,6 +40,13 @@ If you previously used CalenDash in your web browser:
 1. In your browser version, go to **Settings → Your data → Export data** and download your backup JSON.
 2. In the CalenDash desktop app, go to **Settings → Your data → Import data** and select that file.
 
+### Updates
+
+On Windows, CalenDash checks for a new version each time it starts. When one is out, a banner offers
+**Update**: it downloads inside the app with a progress bar, then **Restart to update** installs it and
+reopens CalenDash. You can also check any time in **Settings → About & updates**. On Mac, the banner
+links to the download page instead (unsigned Mac apps can't update themselves).
+
 ---
 
 ## Run from Source (Developers & Linux)

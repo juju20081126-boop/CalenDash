@@ -38,6 +38,7 @@ electron/google-client.json
 
 # Packaging
 release/
+release-test/
 
 # Local launcher backups
 *.bak
