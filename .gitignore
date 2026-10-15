@@ -34,6 +34,10 @@ google-oauth.json
 calendash-key.txt
 .env
 .env.local
+electron/google-client.json
+
+# Packaging
+release/
 
 # Local launcher backups
 *.bak
