@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="4" y="6" width="24" height="22" rx="3" fill="none" stroke="#6366f1" stroke-width="2"/>
-  <line x1="4" y1="13" x2="28" y2="13" stroke="#6366f1" stroke-width="2"/>
-  <circle cx="11" cy="19" r="1.5" fill="#6366f1"/>
-  <circle cx="16" cy="19" r="1.5" fill="#6366f1"/>
-  <circle cx="21" cy="19" r="1.5" fill="#6366f1"/>
-  <line x1="10" y1="3" x2="10" y2="8" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="22" y1="3" x2="22" y2="8" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- CalenDash: a calendar page with a dash. Also the source of build/icon.png. -->
+  <rect width="100" height="100" rx="23" fill="#131313"/>
+  <!-- Faint edge so the tile still reads on a dark taskbar -->
+  <rect x="0.75" y="0.75" width="98.5" height="98.5" rx="22.25" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="1.5"/>
+  <rect x="21" y="25" width="58" height="54" rx="10" fill="#ffffff"/>
+  <path d="M31 25 H69 A10 10 0 0 1 79 35 V40 H21 V35 A10 10 0 0 1 31 25 Z" fill="#d4d4d8"/>
+  <rect x="33" y="18" width="7" height="15" rx="3.5" fill="#ffffff" stroke="#131313" stroke-width="2.5"/>
+  <rect x="60" y="18" width="7" height="15" rx="3.5" fill="#ffffff" stroke="#131313" stroke-width="2.5"/>
+  <rect x="33" y="54" width="34" height="10" rx="5" fill="#131313"/>
 </svg>

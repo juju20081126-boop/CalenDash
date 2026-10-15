@@ -8,7 +8,7 @@
       name="description"
       content="A fast, private, local-first calendar and planner that syncs with Google, Apple, and Outlook. Download free for Windows and macOS."
     />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='2' y='2' width='36' height='36' rx='12' fill='%23131313'/%3E%3Crect x='12' y='15' width='3.2' height='10' rx='1.6' fill='%23ffffff'/%3E%3Crect x='18.4' y='12' width='3.2' height='16' rx='1.6' fill='%23ffffff'/%3E%3Crect x='24.8' y='15' width='3.2' height='10' rx='1.6' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='23' fill='%23131313'/%3E%3Crect x='21' y='25' width='58' height='54' rx='10' fill='%23ffffff'/%3E%3Cpath d='M31 25 H69 A10 10 0 0 1 79 35 V40 H21 V35 A10 10 0 0 1 31 25 Z' fill='%23d4d4d8'/%3E%3Crect x='33' y='18' width='7' height='15' rx='3.5' fill='%23ffffff' stroke='%23131313' stroke-width='2.5'/%3E%3Crect x='60' y='18' width='7' height='15' rx='3.5' fill='%23ffffff' stroke='%23131313' stroke-width='2.5'/%3E%3Crect x='33' y='54' width='34' height='10' rx='5' fill='%23131313'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -124,20 +124,9 @@
       .brand-icon {
         width: 36px;
         height: 36px;
-        background: var(--ink);
-        border-radius: 11px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 2.5px;
+        display: block;
+        flex-shrink: 0;
       }
-      .brand-bar {
-        width: 3px;
-        background: var(--page);
-        border-radius: 2px;
-      }
-      .brand-bar.short { height: 10px; }
-      .brand-bar.tall { height: 16px; }
 
       .theme-btn {
         background: var(--card);
@@ -538,11 +527,15 @@
     <header>
       <div class="container nav-row">
         <div class="brand">
-          <div class="brand-icon" aria-hidden="true">
-            <span class="brand-bar short"></span>
-            <span class="brand-bar tall"></span>
-            <span class="brand-bar short"></span>
-          </div>
+          <!-- Same logo as the app (src/components/ui.jsx): a calendar page with a dash, flips with the theme -->
+          <svg class="brand-icon" viewBox="-5 -5 110 110" aria-hidden="true">
+            <rect width="100" height="100" rx="28" fill="var(--ink)" />
+            <rect x="21" y="25" width="58" height="54" rx="10" fill="var(--card)" />
+            <path d="M31 25 H69 A10 10 0 0 1 79 35 V40 H21 V35 A10 10 0 0 1 31 25 Z" fill="var(--ink)" fill-opacity="0.2" />
+            <rect x="33" y="18" width="7" height="15" rx="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5" />
+            <rect x="60" y="18" width="7" height="15" rx="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5" />
+            <rect x="33" y="54" width="34" height="10" rx="5" fill="var(--ink)" />
+          </svg>
           <span>CalenDash</span>
         </div>
         <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme">
