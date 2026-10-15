@@ -63,7 +63,7 @@ Each item has to be shown with evidence (test output, screenshot, or a link), no
 - **Links:** `window.open` and `target="_blank"` open in the system browser. The app window can't navigate away from its own address.
 - **Security:**
   - The window runs with `contextIsolation`, `sandbox`, and no `nodeIntegration`.
-  - `electron/preload.cjs` exposes only `window.calendashDesktop = { isDesktop: true, openExternal(url) }`, and `openExternal` accepts only http(s) URLs.
+  - `electron/preload.cjs` exposes only `window.calendashDesktop = { isDesktop: true, version, openExternal(url) }`. `version` is used by the update banner, and `openExternal` accepts only http(s) URLs.
 
 ## 2. Student experience
 
