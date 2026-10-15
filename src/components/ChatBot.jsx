@@ -5,9 +5,8 @@ import {
   LuCircleCheck, LuCircleX, LuCircleAlert,
   LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
-import {
-  processQuery, askAI,
-} from "../utils/chatEngine.js";
+import { askAI } from "../utils/chatEngine.js";
+import { processQuery } from "../utils/localAssistant.js";
 import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
 import { executeTool } from "../utils/assistantTools.js";
@@ -165,7 +164,7 @@ export default function ChatBot() {
     } else {
       setTimeout(() => {
         setTyping(false);
-        const result = processQuery(q);
+        const result = processQuery(q, store);
         addMessage({ role: "assistant", text: result.message, type: result.type });
       }, LOCAL_REPLY_DELAY_MS);
     }
