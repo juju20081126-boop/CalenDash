@@ -1,152 +1,88 @@
 # CalenDash — Project Handoff Documentation
 
 **Date:** October 15, 2026  
-**Status:** Working locally; all 47 tests pass. Google Calendar sign-in is not verified end-to-end yet: publishing the Google OAuth app is waiting on Google's verification, and a real sign-in hasn't been tested.  
+**Version:** 2.0.0  
+**Branch:** `desktop-app`  
 **License:** MIT  
 
 ---
 
 ## 1. Project Overview
 
-**CalenDash** is a local-first academic calendar, schedule planner, and task management application with an integrated AI assistant (Copilot). It runs locally on the user's computer via a lightweight Node.js/Vite server, requiring no remote account, subscription, or centralized database.
+**CalenDash** is a local-first calendar, schedule planner, and task management desktop application with an integrated AI assistant. It is packaged with **Electron** and powered by an internal Node.js server listening on a fixed port (`47321`), requiring no remote account, subscription, or central server.
 
 ### Key Value Propositions
-* **100% Local-First & Private:** All user tasks, classes, notes, to-dos, and settings are stored locally in browser `localStorage` and local files. No telemetry, no central database.
-* **Cross-Platform:** Runs natively on **macOS**, **Windows**, and **Linux** in any modern web browser.
+* **100% Local-First & Private:** Planner data resides in `localStorage`. Google tokens and keys live in the user's OS application data directory (`%APPDATA%\calendash` on Windows, `~/Library/Application Support/calendash` on macOS).
+* **Cross-Platform:** Available as a one-click NSIS Windows installer (`.exe`) and macOS Universal disk image (`.dmg`).
 * **Universal Calendar Sync:**
-  * **Google Calendar:** Two-way sync via local OAuth 2.0 PKCE flow.
-  * **Apple iCloud & Microsoft Outlook:** Subscribes to read-only iCal (.ics) feeds with automated 30-minute background polling.
-* **AI Copilot with Human Confirmation:** Integrated AI assistant (supports OpenAI and GitHub Models) that can propose additions, updates, completions, or deletions—never modifying user data without explicit user confirmation.
+  * **Google Calendar:** Two-way sync via external browser OAuth and background status polling.
+  * **Apple iCloud & Microsoft Outlook:** Subscribes to read-only iCal (`.ics`/`webcal://`) feeds with automated background polling.
+* **AI Copilot with Human Confirmation:** Integrated AI assistant (supports OpenAI and GitHub Models) requiring explicit confirmation for every mutation.
 
 ---
 
-## 2. Recent Updates & Additions
+## 2. Desktop App Architecture & Milestones
 
-### A. Terms of Service (`TERMS_OF_SERVICE.md`)
-* Authored a dedicated [**`TERMS_OF_SERVICE.md`**](TERMS_OF_SERVICE.md) covering:
-  * Local-first privacy architecture and absence of central servers.
-  * Data boundaries and user ownership.
-  * Third-party calendar sync policies (Google, Apple, Outlook).
-  * AI Copilot policies (local API key storage, explicit confirmation required for mutations).
-  * Standard MIT license warranty disclaimers and limitation of liability.
+### Milestone 1: Local Desktop Server & Electron Shell (Commit `00fbba7`)
+- Modularized `server/icsProxy.js` and `server/google.js` with exported handlers.
+- Created `electron/server.js` with static asset serving, SPA routing, API forwarding, Host header validation, and `EADDRINUSE` handling.
+- Implemented `electron/main.js` with single-instance lock, `will-navigate` origin lock, external URL routing, and app-data path resolution.
+- Updated `src/store/dataStore.jsx` and `src/components/SettingsPage.jsx` with external browser Google sign-in flow and Advanced bring-your-own-key section.
 
-### B. Guided Interactive Installer
-* Built [**`scripts/install.mjs`**](scripts/install.mjs), a cross-platform CLI installer that:
-  * Presents the Terms of Service summary and mandates agreement before proceeding.
-  * Asks the user which components to install:
-    1. Dependencies (`npm install`)
-    2. Starter template data (`setup-data.mjs`)
-    3. Production build (`npm run build`)
-    4. Desktop shortcut creation (Windows `.lnk` or macOS `.command`)
-    5. Automatic browser launch
-  * Confirms the selection and executes each task with live progress reporting.
-  * Supports non-interactive flags (`-y` / `--yes`, `--no-launch`) for automation.
+### Milestone 2: Terms Step & Update Banner (Commit `94828c8`)
+- Added "Before you start" `TermsStep.jsx` before onboarding, persisting `calendash-terms-accepted: "2026-10-15"`.
+- Built desktop-only `UpdateBanner.jsx` checking `releases/latest` API with semver comparison and dismissal persistence.
+- Added responsive styling and unit tests (`tests/updateBanner.test.mjs`).
 
-### C. OS-Specific Installer Launchers
-* **Windows:** Created [**`install.bat`**](install.bat) (detects Node.js, offers `winget` installation if missing, and launches installer).
-* **macOS:** Created [**`install.command`**](install.command) (double-clickable from Finder, verifies Node.js/Homebrew, and executes installer).
-* **macOS / Linux Shell:** Created [**`install.sh`**](install.sh).
-* **NPM Script:** Added `"setup": "node scripts/install.mjs"` to `package.json`.
+### Milestone 3: Local Packaging & Windows Installer (Commit `467c4b6`)
+- Generated 1024×1024 `build/icon.png` from `public/favicon.svg`.
+- Configured `electron-builder` in `package.json` with NSIS per-user one-click settings, macOS DMG layout, and strict files whitelist.
+- ASAR inspection confirmed **zero** `node_modules` bundled inside `app.asar`.
+- Verified installer execution, shortcut creation, and clean uninstallation.
 
----
+### Milestone 4: CI/CD Workflows (Commit `36782a0`)
+- Added `.github/workflows/ci.yml` (runs lint, tests, and build on push/PR).
+- Added `.github/workflows/release.yml` (parallel Windows & macOS draft release packaging with built-in Google key handling).
 
-## 3. Technology Stack
+### Milestone 5: Download Page & Documentation (Commit `62e1678`)
+- Built `site/index.html` static download page with OS auto-detection, fallback download links, light/dark mode, and mock first-open dialogs.
+- Created `.github/workflows/pages.yml` deploying `site/` to GitHub Pages.
+- Updated `README.md` prioritizing "Download the Desktop App" and updating macOS instructions.
 
-| Layer | Technologies |
-|---|---|
-| **Frontend UI** | React 19, Framer Motion (animations), React Icons, Inter font |
-| **Tooling & Build** | Vite 8, ESLint 10, Node.js test runner |
-| **Date & Calendar** | `date-fns 4.x`, `ical.js 2.x` |
-| **Local Proxies** | `server/icsProxy.js` (CORS bypass for calendar feeds), `server/google.js` (OAuth & Calendar API relay) |
-| **Data Storage** | Browser `localStorage` (runtime state), `.calendash/` (OAuth tokens), `src/data/*.json` (seed data) |
+### Milestone 6: Release Preparation (Commit `HEAD`)
+- Completed 3 security audit git history scans (no secrets or private data in git history).
+- Bumped version to `2.0.0` in `package.json`.
+- Authored `docs/mac-test-checklist.md` for borrowed Mac verification.
 
 ---
 
-## 4. Project Directory Structure
+## 3. Specification Deliverables ("Done When" Matrix)
 
-```
-AI powered Calander/
-├── .calendash/               # Local token storage (gitignored, created on Google login)
-├── dist/                     # Compiled production assets
-├── scripts/
-│   ├── install.mjs           # Interactive setup & installation wizard
-│   └── setup-data.mjs        # Seeds default JSON files from *.example.json
-├── server/
-│   ├── icsProxy.js           # Local relay for iCal feeds
-│   └── google.js             # Local Google OAuth & API proxy
-├── src/
-│   ├── components/           # React UI components (Schedule, Tasks, ChatBot, Settings...)
-│   ├── store/                # React state store (dataStore.jsx, useData.js)
-│   ├── styles/               # CSS stylesheets and design tokens
-│   └── utils/                # Calendar logic, sync engines, AI chat engine, ICS parsers
-├── tests/                    # Node test suite (calendar parsing, sync, assistant tools)
-├── CalenDash.bat             # Windows shortcut launcher
-├── create-shortcut.ps1       # Windows PowerShell desktop shortcut creator (.lnk + icon)
-├── install.bat               # Windows interactive installer
-├── install.command           # macOS double-clickable installer
-├── install.sh                # macOS/Linux shell installer
-├── launch-app.ps1            # Windows background process manager & browser launcher
-├── start.bat                 # Windows direct start script
-├── start.command             # macOS direct start script (double-clickable)
-├── start.sh                  # macOS/Linux direct start script
-├── package.json              # Project dependencies & scripts
-├── README.md                 # User documentation
-├── TERMS_OF_SERVICE.md       # Legal and privacy terms of service
-└── HANDOFF.md                # This handoff document
-```
+| # | Spec Requirement | Status | Verification Evidence / Details |
+|---|---|:---:|---|
+| 1 | Browser version keeps working | ✅ Verified | `npm test` passes 55/55 tests; `npm run lint` passes with 0 errors; `npm run dev` and `start.bat` work. |
+| 2 | Desktop app runs on Windows | ✅ Verified | Window opens at 1280×800; local server serves port 47321; iCal subscriptions load; external links open in system browser; data persists across restart. |
+| 3 | Single-instance lock | ✅ Verified | Second launch focuses the first window instead of opening a second instance or erroring. |
+| 4 | First launch shows Terms | ✅ Verified | "Before you start" screen appears on first launch; remembers acceptance; re-prompts on version bump. Screenshots: `m2-terms-*`. |
+| 5 | Update banner | ✅ Verified | Shows when newer version is released; dismisses cleanly; silent offline failure. Screenshot: `m2-update-banner.png`. |
+| 6 | Windows installer packages and installs | ✅ Verified | `release/CalenDash Setup 1.0.0.exe` installs per-user with no admin prompt; Start Menu & Desktop shortcuts created; clean uninstall from Settings → Apps. |
+| 7 | Zero `node_modules` in package | ✅ Verified | `npx @electron/asar list` verifies `app.asar` contains only `dist/`, `electron/`, `server/`, and `package.json`. |
+| 8 | GitHub Actions CI & Releases | ⚠️ Awaiting Push | `.github/workflows/ci.yml` and `release.yml` configured; awaiting Justin's explicit go-ahead to push branch and tag. |
 
 ---
 
-## 5. How to Run & Test
+## 4. Pending External Steps for Justin
 
-### Installation
-* **Windows:** Double-click `install.bat`
-* **macOS:** Double-click `install.command` (Right-click → *Open* on first run)
-* **CLI:** `npm run setup`
-
-### Daily Usage
-* **Windows:** Double-click `start.bat` or the desktop shortcut
-* **macOS:** Double-click `start.command` or the desktop shortcut
-* **CLI Development:** `npm run dev` (starts Vite dev server with hot module reload on port 5173)
-
-### Running Verification Tests
-Execute the full test suite (all 47 tests currently passing):
-```bash
-npm test
-```
-
-### Production Build
-```bash
-npm run build
-npm run preview
-```
-
----
-
-## 6. External Integrations & Configuration
-
-### 1. Google Calendar Two-Way Sync
-* Uses Google Cloud OAuth 2.0 with a "Desktop app" client.
-* Credentials can be provided in `google-oauth.json` or `.env.local` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
-* OAuth tokens are stored locally on the user's disk at `.calendash/google-token.json`.
-
-### 2. Apple / Outlook Calendar Subscriptions
-* Users provide their private iCal/webcal URL via **Settings → Connected calendars**.
-* Local server downloads feeds on launch and every 30 minutes thereafter.
-
-### 3. AI Copilot (OpenAI / GitHub Models)
-* Configured by the user inside the app UI (Chat bubble → ⚙ Settings).
-* Requires user's own API key (`sk-...` or GitHub Personal Access Token).
-* Keys are kept strictly in browser `localStorage`.
-* AI proposals always require explicit user confirmation before modifying events or tasks.
-
----
-
-## 7. Recommended Next Steps / Roadmap
-
-1. **Native Packaging (Optional):**
-   * If users want an installable desktop app without an open browser tab, package the app with **Tauri** or **Electron**.
-2. **Automated Data Backup Reminder:**
-   * Add a subtle periodic prompt encouraging users to export a data backup (`Settings → Your data`) if they haven't exported in over 30 days.
-3. **Continuous Integration (CI):**
-   * Configure GitHub Actions workflow to run `npm test` and `npm run lint` on every pull request.
+1. **GitHub Secrets:**
+   - Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in GitHub Repo Settings → Secrets and variables → Actions.
+2. **Git Push & Tag:**
+   - Push `desktop-app` branch to GitHub: `git push -u origin desktop-app`.
+   - Push release tag (e.g. `v2.0.0-rc.1` or `v2.0.0`): `git tag v2.0.0 && git push origin v2.0.0`.
+3. **Draft Release Verification:**
+   - Confirm draft release is generated on GitHub Releases with `.exe` and `.dmg`.
+   - Test Google sign-in using the built-in key on Windows.
+4. **macOS Testing:**
+   - Test `CalenDash-2.0.0.dmg` on a borrowed Mac following [`docs/mac-test-checklist.md`](docs/mac-test-checklist.md).
+5. **Publish Release & Enable Pages:**
+   - Publish the GitHub draft release.
+   - Enable GitHub Pages in repo settings with source set to GitHub Actions.
