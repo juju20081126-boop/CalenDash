@@ -19,7 +19,7 @@ import { getProvider, GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "./ai/provid
 import { FORMATS } from "./ai/formats.js";
 import { detectOllama, OLLAMA_URL } from "./ai/ollama.js";
 import { AGENTS, answerSchema, buildAgentPrompt, readAnswer, fallbackText } from "./ai/agents.js";
-import { findProgram } from "./ai/findProgram.js";
+import { findProgram, agentEnv } from "./ai/findProgram.js";
 import { runAgent } from "./ai/runAgent.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
@@ -162,7 +162,7 @@ export function createAiHandler(options = {}) {
 
   /** Runs a quick, prompt-free command such as "--version" or "models". */
   const quickRun = (program, args, timeout) =>
-    runAgent({ command: program.command, args: [...program.prefixArgs, ...args], cwd: os.tmpdir(), timeoutMs: timeout });
+    runAgent({ command: program.command, args: [...program.prefixArgs, ...args], cwd: os.tmpdir(), timeoutMs: timeout, env: agentEnv({ command: program.command }) });
 
   async function detectAgents() {
     if (detectCache && Date.now() - detectCache.at < DETECT_CACHE_MS) return detectCache.value;
@@ -212,6 +212,7 @@ export function createAiHandler(options = {}) {
         stdin: buildAgentPrompt(chat),
         cwd,
         timeoutMs: agentTimeoutMs,
+        env: agentEnv({ command: program.command }),
         signal: ctrl.signal,
       });
       if (run.timedOut) throw new HttpError(504, `${agent.label} didn't answer within ${Math.round(agentTimeoutMs / 1000)} seconds.`);

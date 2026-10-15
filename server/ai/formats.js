@@ -6,7 +6,8 @@
  * Inputs: messages are [{ role: "user" | "assistant", content }] and tools use
  * the OpenAI chat shape from src/utils/assistantTools.js.
  */
-const MAX_TOKENS = 1500;
+// Generous, because thinking models count their reasoning against this limit.
+const MAX_TOKENS = 4096;
 
 const trimSlash = (url) => String(url || "").replace(/\/+$/, "");
 const asJsonString = (value) => (typeof value === "string" ? value : JSON.stringify(value ?? {}));

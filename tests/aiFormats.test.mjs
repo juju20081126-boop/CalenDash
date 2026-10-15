@@ -136,3 +136,9 @@ test("parsers return empty results for unexpected shapes", () => {
     assert.deepEqual(parse(null), { text: "", toolCalls: [] });
   }
 });
+
+test("every format leaves room for models that think before answering", () => {
+  assert.ok(buildChat(ARGS).body.max_tokens >= 4096);
+  assert.ok(buildResponses(ARGS).body.max_output_tokens >= 4096);
+  assert.ok(buildClaude(ARGS).body.max_tokens >= 4096);
+});

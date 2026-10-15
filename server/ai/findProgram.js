@@ -111,3 +111,15 @@ export function getLoginShellPath({ shell = process.env.SHELL || "/bin/sh", time
   if (cache) cachedShellPath = value;
   return value;
 }
+
+/**
+ * The environment to start an agent with. On macOS and Linux many agents are
+ * "#!/usr/bin/env node" scripts, and an app opened from Finder has a bare PATH
+ * without node, so the agent's own folder and the terminal's PATH are added.
+ */
+export function agentEnv({ command, platform = process.platform, env = process.env, loginShellPath } = {}) {
+  if (platform === "win32") return env;
+  const shellPath = loginShellPath ?? getLoginShellPath();
+  const dirs = [path.posix.dirname(command), ...String(shellPath || "").split(":"), ...String(env.PATH || "").split(":")].filter(Boolean);
+  return { ...env, PATH: [...new Set(dirs)].join(":") };
+}

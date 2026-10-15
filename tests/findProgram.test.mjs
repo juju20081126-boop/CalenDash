@@ -107,3 +107,19 @@ test("extra folders are searched last", async () => {
 test("getLoginShellPath returns an empty string when the shell can't run", () => {
   assert.equal(getLoginShellPath({ shell: path.join(os.tmpdir(), "no-such-shell-calendash"), timeoutMs: 1000, cache: false }), "");
 });
+
+test("agents started on macOS get the terminal's PATH, so '#!/usr/bin/env node' scripts can find node", async () => {
+  const { agentEnv } = await import("../server/ai/findProgram.js");
+  const env = agentEnv({ command: "/opt/homebrew/bin/codex", platform: "darwin", env: { PATH: "/usr/bin:/bin", HOME: "/Users/x" }, loginShellPath: "/opt/homebrew/bin:/Users/x/.nvm/versions/node/v24/bin" });
+  const dirs = env.PATH.split(":");
+  assert.equal(dirs[0], "/opt/homebrew/bin", "the agent's own folder comes first");
+  assert.ok(dirs.includes("/Users/x/.nvm/versions/node/v24/bin"), "the login shell's PATH is included");
+  assert.ok(dirs.includes("/usr/bin"), "the app's PATH is kept");
+  assert.equal(env.HOME, "/Users/x", "everything else is passed through");
+});
+
+test("on Windows the environment is passed through unchanged", async () => {
+  const { agentEnv } = await import("../server/ai/findProgram.js");
+  const env = { PATH: "C:\\Windows", USERPROFILE: "C:\\Users\\x" };
+  assert.equal(agentEnv({ command: "C:\\node.exe", platform: "win32", env }), env);
+});
