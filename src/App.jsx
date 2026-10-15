@@ -12,11 +12,15 @@ import EditorModal from "./components/EditorModal.jsx";
 import EventDetails from "./components/EventDetails.jsx";
 import { Modal } from "./components/ui.jsx";
 import LaunchIntro from "./components/LaunchIntro.jsx";
+import UpdateBanner from "./components/UpdateBanner.jsx";
+import { TERMS_VERSION, TERMS_KEY } from "./utils/version.js";
+export { TERMS_VERSION };
 import "./App.css";
 import "./styles/app.css";
 
 // Pages and panels load on demand so the first screen comes up quickly.
 const loaders = {
+  terms: () => import("./components/TermsStep.jsx"),
   onboarding: () => import("./components/Onboarding.jsx"),
   overview: () => import("./components/OverviewPage.jsx"),
   schedule: () => import("./components/SchedulePage.jsx"),
@@ -28,6 +32,7 @@ const loaders = {
   chat: () => import("./components/ChatBot.jsx"),
   focus: () => import("./components/FocusMode.jsx"),
 };
+const TermsStep = lazy(loaders.terms);
 const Onboarding = lazy(loaders.onboarding);
 const OverviewPage = lazy(loaders.overview);
 const SchedulePage = lazy(loaders.schedule);
@@ -235,6 +240,7 @@ function Shell({ theme }) {
               onOpenMenu={() => setMenuOpen(true)}
             />
             <div className={`main-scroll ${page === "schedule" ? "is-fixed" : ""}`}>
+              <UpdateBanner />
               {/* No exit animation: the new page is usable the instant you pick it.
                   Suspense sits outside so a page that is still loading fades in once it's here. */}
               <Suspense fallback={null}>
@@ -287,6 +293,31 @@ function Shell({ theme }) {
 function Root() {
   const theme = useTheme();
   const { profile } = useData();
+  const [termsAccepted, setTermsAccepted] = useState(() => {
+    try {
+      return localStorage.getItem(TERMS_KEY) === TERMS_VERSION;
+    } catch {
+      return false;
+    }
+  });
+
+  const onAcceptTerms = () => {
+    try {
+      localStorage.setItem(TERMS_KEY, TERMS_VERSION);
+    } catch {
+      /* ignore */
+    }
+    setTermsAccepted(true);
+  };
+
+  if (!termsAccepted) {
+    return (
+      <Suspense fallback={null}>
+        <TermsStep onAgree={onAcceptTerms} />
+      </Suspense>
+    );
+  }
+
   if (!profile.onboarded) return <Suspense fallback={null}><Onboarding /></Suspense>;
   return <Shell theme={theme} />;
 }

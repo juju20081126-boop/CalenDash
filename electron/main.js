@@ -26,7 +26,7 @@ if (!gotTheLock) {
   });
 
   ipcMain.on("calendash:get-version", (event) => {
-    event.returnValue = app.getVersion();
+    event.returnValue = process.env.CALENDASH_OVERRIDE_VERSION || app.getVersion();
   });
 
   ipcMain.on("calendash:get-app-data", (event) => {
