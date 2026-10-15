@@ -10,11 +10,14 @@ async function getJson(fetchImpl, url, init, signal) {
   return res.json();
 }
 
-/** Never throws: anything that goes wrong means "not running". */
-export async function detectOllama({ baseUrl = OLLAMA_URL, fetchImpl = fetch, timeoutMs = 1500 } = {}) {
-  const signal = AbortSignal.timeout(timeoutMs);
+/**
+ * Never throws: anything that goes wrong means "not running". Each request gets
+ * its own time limit, so a busy computer doesn't make a running Ollama look
+ * stopped; a stopped one still answers instantly (the connection is refused).
+ */
+export async function detectOllama({ baseUrl = OLLAMA_URL, fetchImpl = fetch, timeoutMs = 5000 } = {}) {
   try {
-    const tags = await getJson(fetchImpl, `${baseUrl}/api/tags`, {}, signal);
+    const tags = await getJson(fetchImpl, `${baseUrl}/api/tags`, {}, AbortSignal.timeout(timeoutMs));
     const names = (tags.models || []).map((m) => m.name || m.model).filter(Boolean);
     const models = await Promise.all(names.map(async (name) => {
       try {
@@ -22,7 +25,7 @@ export async function detectOllama({ baseUrl = OLLAMA_URL, fetchImpl = fetch, ti
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ model: name }),
-        }, signal);
+        }, AbortSignal.timeout(timeoutMs));
         return { name, tools: Array.isArray(info.capabilities) && info.capabilities.includes("tools") };
       } catch {
         return { name, tools: false };

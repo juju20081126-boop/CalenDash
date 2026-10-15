@@ -80,7 +80,7 @@ test("detectOllama reports not running, quickly, when nothing answers", async ()
 test("GET /detect includes Ollama", async () => {
   const ollama = await fakeOllama();
   try {
-    await withRelay({ ollamaUrl: ollama.url }, async (base) => {
+    await withRelay({ ollamaUrl: ollama.url, agents: [] }, async (base) => {
       const res = await call(base, "/detect");
       assert.equal(res.status, 200);
       assert.deepEqual((await res.json()).ollama, { running: true, models: [{ name: "qwen3:latest", tools: true }, { name: "llava:7b", tools: false }] });
@@ -93,7 +93,7 @@ test("GET /detect includes Ollama", async () => {
 test("an Ollama chat goes to its OpenAI-compatible endpoint without a key", async () => {
   const ollama = await fakeOllama();
   try {
-    await withRelay({ ollamaUrl: ollama.url }, async (base) => {
+    await withRelay({ ollamaUrl: ollama.url, agents: [] }, async (base) => {
       const res = await call(base, "/chat", { source: { kind: "ollama", model: "qwen3:latest" }, system: "s", messages: [{ role: "user", content: "hi" }], tools: TOOLS });
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { text: "Okay.", toolCalls: [{ id: "t1", name: "add_task", arguments: '{"title":"Lab"}' }] });
@@ -114,4 +114,19 @@ test("an Ollama chat needs a model, and says so when Ollama isn't running", asyn
     const down = await call(base, "/chat", { ...chat, source: { kind: "ollama", model: "qwen3" } });
     assert.match((await down.json()).error, /Ollama isn't running/);
   });
+});
+
+test("a slow but running Ollama is still detected", async () => {
+  const slow = await listen(async (req, res) => {
+    for await (const chunk of req) void chunk;
+    await new Promise((r) => setTimeout(r, 2000));
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/api/tags") return res.end(JSON.stringify({ models: [{ name: "qwen3:latest" }] }));
+    return res.end(JSON.stringify({ capabilities: ["completion", "tools"] }));
+  });
+  try {
+    assert.deepEqual(await detectOllama({ baseUrl: slow.url }), { running: true, models: [{ name: "qwen3:latest", tools: true }] });
+  } finally {
+    await slow.close();
+  }
 });
