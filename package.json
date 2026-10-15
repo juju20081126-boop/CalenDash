@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "setup": "node scripts/install.mjs",
     "postinstall": "node scripts/setup-data.mjs",
     "predev": "node scripts/setup-data.mjs",
     "dev": "vite --port 5173",

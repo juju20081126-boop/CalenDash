@@ -28,13 +28,21 @@ on the AI assistant (see [AI assistant](#ai-assistant)).
 
 Use **Settings → Your data** to download a backup or move to another computer.
 
-## Install
+## Install & Setup
 
 You need [Node.js](https://nodejs.org/) 20.19 or newer (pick the LTS download).
 
-**Windows:** double-click **`start.bat`**.
-**macOS:** double-click **`start.command`** (first time: right-click → Open).
-**Linux:** run `./start.sh`.
+### Guided Interactive Installer (Recommended)
+An interactive setup wizard walks you through accepting the [Terms of Service](TERMS_OF_SERVICE.md), lets you choose exactly what to install (dependencies, template data, production build, desktop shortcut), and handles setup automatically:
+
+- **Windows:** double-click **`install.bat`** (or run `npm run setup`)
+- **macOS:** double-click **`install.command`** (first time: right-click → Open)
+- **Linux:** run `./install.sh`
+
+### Quick Launch (Direct Start)
+- **Windows:** double-click **`start.bat`**
+- **macOS:** double-click **`start.command`**
+- **Linux:** run `./start.sh`
 
 The first launch installs everything (about a minute). Every launch then builds CalenDash
 (a few seconds) and your browser opens at <http://localhost:5173>. Keep the window open while
@@ -51,10 +59,15 @@ npm run build
 npm run preview -- --port 5173
 ```
 
+Or run `npm run setup` for the guided installer.
+
 Working on the code? `npm run dev` runs the development server with instant reload.
 
-Windows users can also put a desktop shortcut in place with
-`powershell -ExecutionPolicy Bypass -File create-shortcut.ps1`.
+Windows users can also generate a desktop shortcut anytime with:
+`powershell -ExecutionPolicy Bypass -File create-shortcut.ps1`
+
+## Terms of Service & Privacy
+CalenDash is 100% local-first and stores your schedules, tasks, notes, and credentials on your computer. Please see [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md) for full terms, privacy guarantees, and open-source license details.
 
 ## Connecting your calendars
 
