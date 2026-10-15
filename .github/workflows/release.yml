@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Setup built-in Google OAuth credentials
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          node -e "
+          const id = process.env.GOOGLE_CLIENT_ID;
+          const secret = process.env.GOOGLE_CLIENT_SECRET;
+          if (id && secret) {
+            const data = { installed: { client_id: id, client_secret: secret } };
+            require('fs').writeFileSync('electron/google-client.json', JSON.stringify(data, null, 2));
+            console.log('Built-in Google OAuth credentials written to electron/google-client.json');
+          } else {
+            console.warn('::warning::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET secret is missing. Built-in Google sign-in will not be bundled.');
+          }
+          "
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Package and upload to draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --publish always

@@ -54,6 +54,10 @@
       "package.json",
       "!node_modules/**"
     ],
+    "publish": {
+      "provider": "github",
+      "releaseType": "draft"
+    },
     "win": {
       "target": "nsis",
       "icon": "build/icon.png"
