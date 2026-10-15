@@ -8,7 +8,7 @@
 
 Copilot works with whatever AI a student already has:
 
-- **any API key** (OpenAI, Claude, Gemini, GitHub, OpenRouter, Groq, xAI, or any OpenAI-compatible address);
+- **any API key** (OpenAI, Claude, Gemini, OpenRouter, Groq, xAI, or any OpenAI-compatible address);
 - a **local AI** (Ollama) running on the computer, with no key;
 - an **AI agent CLI** installed on the computer (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode), with no key, where the student picks the agent and then the model.
 
@@ -19,9 +19,9 @@ Whatever the source, every change still goes through Copilot's existing confirm 
 Each item is shown with evidence (test output, screenshot, or command output), not just claimed.
 
 1. `npm test` and `npm run lint` pass, including the new tests listed under Testing.
-2. Someone who already saved an OpenAI or GitHub key keeps working without re-entering it.
+2. Someone who already saved an OpenAI key keeps working without re-entering it. A saved GitHub token shows a clear message that GitHub Models was retired (see the note under the provider table).
 3. Pasting a key picks the right provider for each prefix in the table below (unit tests).
-4. For the same tool call, the OpenAI-format and Claude-format adapters produce identical proposals (unit tests).
+4. For the same tool call, all three adapters (Chat Completions, Responses, Claude) produce identical proposals (unit tests).
 5. Ollama detection and chat work against a fake Ollama server. A real Ollama is **not verified**, because it isn't installed on this PC.
 6. On this PC, the agent list shows all five installed agents. The Antigravity and OpenCode model menus are filled from their own model lists.
 7. **Lockdown proof for each agent:** with the agent's real CLI, a prompt telling it to create a file and to fetch a web page does neither (no file appears; no fetch happens). An agent that fails this isn't offered, and Justin is told.
@@ -66,18 +66,19 @@ Each item is shown with evidence (test output, screenshot, or command output), n
 |---|---|---|---|
 | Claude (Anthropic) | `sk-ant-` | `https://api.anthropic.com/v1/messages` | Anthropic Messages API (own adapter) |
 | OpenRouter | `sk-or-` | `https://openrouter.ai/api/v1` | OpenAI |
-| OpenAI | `sk-` | `https://api.openai.com/v1` | OpenAI |
+| OpenAI | `sk-` | `https://api.openai.com/v1` | OpenAI Responses API |
 | Gemini | `AIza` | `https://generativelanguage.googleapis.com/v1beta/openai` | OpenAI (Google's compatible endpoint) |
-| GitHub Models | `github_pat_`, `ghp_` | today's address (checked at build time; switch to `models.github.ai` if the old one is retired) | OpenAI |
 | Groq | `gsk_` | `https://api.groq.com/openai/v1` | OpenAI |
-| xAI | `xai-` | `https://api.x.ai/v1` | OpenAI |
+| xAI | `xai-` | `https://api.x.ai/v1` | OpenAI Responses API |
 | Custom | anything else | the address the user types | OpenAI |
 
 - **Detection order:** the most specific prefix wins (`sk-ant-` and `sk-or-` before `sk-`).
   - The guess fills a provider menu the user can change. For example, DeepSeek keys also start with `sk-`, so a DeepSeek user picks Custom.
   - "Custom" shows an address field, for Mistral, DeepSeek, LM Studio or any OpenAI-compatible service.
 - **Default models:** each provider gets a cheap, fast, tool-capable default. The exact model names are checked against each provider's docs during the build.
-- **Two adapters:** the OpenAI format (chat completions with `tools`) and the Claude format (`tools` with `input_schema`, `tool_use` blocks). Both return the same `{ text, toolCalls }`.
+- **Three adapters:** OpenAI Chat Completions (`tools`), the OpenAI Responses API (used by OpenAI and xAI, whose current models support function calling fully only there), and Claude (`tools` with `input_schema`, `tool_use` blocks). All three return the same `{ text, toolCalls }`.
+- **GitHub Models is not a provider.** GitHub retired it on July 30, 2026 ([changelog](https://github.blog/changelog/2026-07-30-github-models-is-now-retired/)), so today's GitHub token option already fails. A saved `github_pat_`/`ghp_` key shows: "GitHub Models was retired by GitHub on July 30, 2026. Choose another AI source in Copilot settings."
+- **Defaults (checked October 15, 2026):** OpenAI `gpt-6-luna`, Claude `claude-haiku-5-5`, Gemini `gemini-3.8-flash`, Groq `llama-3.3-70b-versatile`, xAI `grok-4.7`, OpenRouter `openrouter/auto`. Custom needs a model name.
 - **Errors:** the existing error messages (bad key, unknown model, timeout) are kept and worded per provider.
 
 ### Local AI (Ollama)
@@ -99,8 +100,8 @@ Each agent has a small adapter with a fixed shape:
 | Agent | Command | Model menu | Locked-down run (verified during the build) |
 |---|---|---|---|
 | Claude Code | `claude` | Fixed: default, fable, opus, sonnet, haiku | `-p`, `--tools ""`, `--strict-mcp-config`, `--no-session-persistence`, `--output-format json`, `--json-schema` |
-| Codex | `codex` | Built-in list, checked at build time | `exec`, `--sandbox read-only`, `--ephemeral`, `--skip-git-repo-check`, `--output-schema` |
-| Gemini CLI | `gemini` | Built-in list, checked at build time | `-p`, `--approval-mode plan`, no extensions, web tools blocked, `--output-format json` |
+| Codex | `codex` | Live from Codex's own model cache (`~/.codex/models_cache.json`), else a built-in list | `exec`, `--sandbox read-only`, `--ephemeral`, `--skip-git-repo-check`, `--output-schema` |
+| Gemini CLI | `gemini` | Fixed: default, gemini-3.8-flash | `-p`, `--approval-mode plan`, no extensions, web tools blocked, `--output-format json` |
 | Antigravity | `agy` | Live from `agy models` | `-p`, `--mode plan`, `--sandbox`, `--output-format json`, `--json-schema` |
 | OpenCode | `opencode` | Live from `opencode models` | `run` with its read-only plan agent, `--format json` |
 
