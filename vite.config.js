@@ -24,5 +24,10 @@ export default defineConfig(({ mode }) => {
       }),
       aiRelay(),
     ],
+    server: {
+      // Installer builds (npm run dist) rewrite release/ while dev may be running;
+      // watching those locked files crashes the dev server with EBUSY.
+      watch: { ignored: ['**/release/**'] },
+    },
   }
 })
