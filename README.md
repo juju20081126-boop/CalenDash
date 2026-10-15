@@ -75,6 +75,9 @@ Working on the desktop app?
 - `npm run desktop`: builds the web app and runs the Electron desktop application.
 - `npm run dev`: runs the Vite development server with hot module replacement.
 - `npm run dist`: packages the installer locally for your current operating system.
+- **Windows:** double-click **`update.bat`** to rebuild the installer from this folder and install it over
+  your desktop app (it closes CalenDash, installs, and reopens it). The build includes your local data, so
+  keep that installer to yourself.
 
 ## Terms of Service & Privacy
 CalenDash is 100% local-first and stores your schedules, tasks, notes, and credentials on your computer. Please see [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md) for full terms, privacy guarantees, and open-source license details.
