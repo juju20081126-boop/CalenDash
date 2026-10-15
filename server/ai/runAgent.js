@@ -1,6 +1,9 @@
 /**
- * Runs one agent CLI to completion: never through a shell, with the prompt on
- * stdin, a time limit, and the whole process tree killed on timeout or cancel.
+ * Runs agent CLIs: never through a shell, with the prompt on stdin, a time
+ * limit, and the whole process tree killed on timeout or cancel.
+ *
+ * startAgent() launches the program now and takes the prompt later, so an
+ * agent can finish loading while the user is still typing.
  */
 import { spawn } from "node:child_process";
 
@@ -20,50 +23,68 @@ function killTree(child) {
   }
 }
 
-/** Resolves { code, stdout, stderr, timedOut, aborted, spawnError }; never rejects. */
-export function runAgent({ command, args = [], stdin = "", cwd, timeoutMs = 120000, env = process.env, signal }) {
-  return new Promise((resolve) => {
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    let aborted = false;
-    let settled = false;
+/**
+ * Launches the agent and returns { alive, kill(), send(stdin, { timeoutMs, signal }) }.
+ * send() resolves { code, stdout, stderr, timedOut, aborted, spawnError } and never rejects.
+ */
+export function startAgent({ command, args = [], cwd, env = process.env }) {
+  let stdout = "";
+  let stderr = "";
+  let exited = false;
+  let exitCode = null;
+  let spawnError = null;
 
-    const child = spawn(command, args, {
-      cwd,
-      env,
-      shell: false,
-      windowsHide: true,
-      detached: process.platform !== "win32",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-
-    const finish = (result) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-      resolve({ stdout, stderr, timedOut, aborted, spawnError: null, ...result });
-    };
-    const onAbort = () => {
-      aborted = true;
-      killTree(child);
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killTree(child);
-    }, timeoutMs);
-    if (signal?.aborted) onAbort();
-    else signal?.addEventListener("abort", onAbort);
-
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (d) => { if (stdout.length < MAX_OUTPUT) stdout += d; });
-    child.stderr.on("data", (d) => { if (stderr.length < MAX_OUTPUT) stderr += d; });
-    child.on("error", (err) => finish({ code: null, spawnError: err.message }));
-    child.on("close", (code) => finish({ code }));
-
-    child.stdin.on("error", () => {}); // the agent may exit before reading everything
-    child.stdin.end(stdin);
+  const child = spawn(command, args, {
+    cwd,
+    env,
+    shell: false,
+    windowsHide: true,
+    detached: process.platform !== "win32",
+    stdio: ["pipe", "pipe", "pipe"],
   });
+  const closed = new Promise((resolve) => {
+    child.on("error", (err) => { spawnError = err.message; exited = true; resolve(); });
+    child.on("close", (code) => { exitCode = code; exited = true; resolve(); });
+  });
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (d) => { if (stdout.length < MAX_OUTPUT) stdout += d; });
+  child.stderr.on("data", (d) => { if (stderr.length < MAX_OUTPUT) stderr += d; });
+  child.stdin.on("error", () => {}); // the agent may exit before reading everything
+
+  return {
+    get alive() {
+      return !exited && child.exitCode === null;
+    },
+    kill() {
+      killTree(child);
+    },
+    send(stdin = "", { timeoutMs = 120000, signal } = {}) {
+      return new Promise((resolve) => {
+        let timedOut = false;
+        let aborted = false;
+        const onAbort = () => {
+          aborted = true;
+          killTree(child);
+        };
+        const timer = setTimeout(() => {
+          timedOut = true;
+          killTree(child);
+        }, timeoutMs);
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener("abort", onAbort);
+        closed.then(() => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
+          resolve({ code: exitCode, stdout, stderr, timedOut, aborted, spawnError });
+        });
+        if (!exited) child.stdin.end(stdin);
+      });
+    },
+  };
+}
+
+/** Starts the agent and sends the prompt straight away. */
+export function runAgent({ command, args = [], stdin = "", cwd, timeoutMs = 120000, env = process.env, signal }) {
+  return startAgent({ command, args, cwd, env }).send(stdin, { timeoutMs, signal });
 }

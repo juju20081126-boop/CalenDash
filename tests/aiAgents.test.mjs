@@ -41,16 +41,22 @@ function setMode(mode) {
 const readRecord = () => JSON.parse(fs.readFileSync(recordFile, "utf8"));
 
 async function withRelay(options, fn) {
+  const handler = createAiHandler({ agents: [fakeAdapter, ghostAdapter], find, ...options });
   const server = await new Promise((resolve) => {
-    const s = http.createServer(createAiHandler({ agents: [fakeAdapter, ghostAdapter], find, ...options })).listen(0, "127.0.0.1", () => resolve(s));
+    const s = http.createServer(handler).listen(0, "127.0.0.1", () => resolve(s));
   });
   try {
-    return await fn(`http://127.0.0.1:${server.address().port}`);
+    return await fn(`http://127.0.0.1:${server.address().port}`, handler);
   } finally {
+    handler.dispose();
     server.closeAllConnections();
     await new Promise((r) => server.close(r));
   }
 }
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const isRunning = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const toolNames = TOOLS.map((t) => t.function.name);
 
 const call = (base, p, body) => fetch(`${base}${p}`, {
   method: body ? "POST" : "GET",
@@ -285,4 +291,107 @@ test("the app starts agents in fast mode", async () => {
     await call(base, "/chat", { source: { kind: "agent", agent: "spy" }, system: "s", messages: [{ role: "user", content: "hi" }], tools: TOOLS });
   });
   assert.equal(seen?.fast, true);
+});
+
+test("the next message to the same agent uses a process started in advance", async () => {
+  setMode("json");
+  await withRelay({}, async (base) => {
+    await chat(base);
+    await pause(400); // the next process starts in the background
+    const sentAt = Date.now();
+    await chat(base);
+    assert.ok(readRecord().startedAt < sentAt - 200, "the agent was already running before the message was sent");
+  });
+});
+
+test("POST /warm starts the agent before the first message", async () => {
+  setMode("json");
+  await withRelay({}, async (base) => {
+    assert.equal((await call(base, "/warm", { agent: "fake", model: "m1", toolNames })).status, 200);
+    await pause(400);
+    const sentAt = Date.now();
+    assert.equal((await chat(base)).status, 200);
+    assert.ok(readRecord().startedAt < sentAt - 200);
+  });
+});
+
+test("a warm agent for another model isn't used", async () => {
+  setMode("json");
+  await withRelay({}, async (base) => {
+    await call(base, "/warm", { agent: "fake", model: "m1", toolNames });
+    await pause(400);
+    const sentAt = Date.now();
+    await chat(base, { source: { kind: "agent", agent: "fake", model: "m2" } });
+    const rec = readRecord();
+    assert.ok(rec.startedAt >= sentAt - 50, "a fresh process was started");
+    assert.deepEqual(rec.argv.slice(0, 2), ["--model", "m2"]);
+  });
+});
+
+test("a warm agent that already exited is replaced by a fresh one", async () => {
+  setMode("json");
+  const marker = path.join(os.tmpdir(), `calendash-fake-die-${process.pid}-${Date.now()}`);
+  fs.writeFileSync(marker, "");
+  process.env.FAKE_AGENT_DIE_ONCE = marker;
+  try {
+    await withRelay({}, async (base) => {
+      await call(base, "/warm", { agent: "fake", model: "m1", toolNames });
+      await pause(600);
+      const res = await chat(base);
+      assert.equal(res.status, 200);
+      assert.equal((await res.json()).text, "Added.");
+    });
+  } finally {
+    delete process.env.FAKE_AGENT_DIE_ONCE;
+    fs.rmSync(marker, { force: true });
+  }
+});
+
+test("an idle warm agent is stopped, and dispose stops it too", async () => {
+  setMode("json");
+  const pidFile = path.join(os.tmpdir(), `calendash-fake-pids-${process.pid}-${Date.now()}`);
+  process.env.FAKE_AGENT_PIDFILE = pidFile;
+  const pids = () => fs.readFileSync(pidFile, "utf8").trim().split("\n").map(Number);
+  try {
+    await withRelay({ warmIdleMs: 300 }, async (base) => {
+      await call(base, "/warm", { agent: "fake", model: "m1", toolNames });
+      await pause(400);
+      const [idle] = pids();
+      await pause(1500);
+      assert.equal(isRunning(idle), false, "stopped after being idle");
+    });
+    let disposed;
+    await withRelay({}, async (base, handler) => {
+      await call(base, "/warm", { agent: "fake", model: "m1", toolNames });
+      await pause(400);
+      disposed = pids().at(-1);
+      assert.equal(isRunning(disposed), true);
+      handler.dispose();
+    });
+    await pause(1500);
+    assert.equal(isRunning(disposed), false, "stopped by dispose");
+  } finally {
+    delete process.env.FAKE_AGENT_PIDFILE;
+    fs.rmSync(pidFile, { force: true });
+  }
+});
+
+test("an agent marked prewarm: false is never started ahead of time", async () => {
+  setMode("json");
+  const cold = { ...fakeAdapter, id: "cold", prewarm: false };
+  await withRelay({ agents: [cold] }, async (base) => {
+    const res = await call(base, "/warm", { agent: "cold", model: "", toolNames });
+    assert.deepEqual(await res.json(), { warmed: false });
+    await pause(300);
+    const sentAt = Date.now();
+    await call(base, "/chat", { source: { kind: "agent", agent: "cold" }, system: "s", messages: [{ role: "user", content: "hi" }], tools: TOOLS });
+    assert.ok(readRecord().startedAt >= sentAt - 50, "started only when the message arrived");
+  });
+});
+
+test("Antigravity isn't pre-warmed (measured slower that way); Claude Code and Codex are", () => {
+  const byId = Object.fromEntries(AGENTS.map((a) => [a.id, a]));
+  assert.equal(byId.agy.prewarm, false);
+  assert.notEqual(byId.claude.prewarm, false);
+  assert.notEqual(byId.codex.prewarm, false);
 });

@@ -30,6 +30,19 @@ export function toProposals(toolCalls, store) {
   });
 }
 
+/**
+ * Asks the local server to start the chosen agent ahead of time, so its loading
+ * is done before the user's next message. Fire and forget.
+ */
+export function warmAgent(source = getSource()) {
+  if (source.kind !== "agent" || !source.agent) return;
+  fetch("/api/ai/warm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CalenDash": "1" },
+    body: JSON.stringify({ agent: source.agent, model: source.agentModel || "", toolNames: TOOLS.map((t) => t.function.name) }),
+  }).catch(() => {});
+}
+
 /** Copilot's instructions plus the planner snapshot, sent with every message. */
 export function buildSystemPrompt(ctx, now = new Date()) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;

@@ -5,7 +5,7 @@ import {
   LuCircleCheck, LuCircleX, LuCircleAlert,
   LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
-import { askAI } from "../utils/chatEngine.js";
+import { askAI, warmAgent } from "../utils/chatEngine.js";
 import { processQuery } from "../utils/localAssistant.js";
 import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
@@ -122,6 +122,11 @@ export default function ChatBot() {
   useEffect(() => {
     if (open && inputRef.current) inputRef.current.focus();
   }, [open]);
+
+  // With an agent chosen, start it while the user is still typing (also right after choosing a new one).
+  useEffect(() => {
+    if (open) warmAgent(source);
+  }, [open, source]);
 
   useEffect(() => {
     if (listRef.current) {

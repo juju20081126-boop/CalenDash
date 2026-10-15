@@ -20,7 +20,7 @@ import { FORMATS } from "./ai/formats.js";
 import { detectOllama, OLLAMA_URL } from "./ai/ollama.js";
 import { AGENTS, answerSchema, buildAgentPrompt, readAnswer, fallbackText, agentErrorMessage } from "./ai/agents.js";
 import { findProgram, agentEnv } from "./ai/findProgram.js";
-import { runAgent } from "./ai/runAgent.js";
+import { runAgent, startAgent } from "./ai/runAgent.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 /** Agents with big default models can think for over a minute before answering. */
@@ -28,6 +28,12 @@ export const AGENT_TIMEOUT_MS = 180000;
 const AGENT_DIR_PREFIX = "calendash-agent-";
 
 /** Removes agent folders an earlier run couldn't delete (e.g. a hook in the agent's setup still held them). */
+/** Every handler's dispose(), so warm agents are stopped when the app's process exits. */
+const liveHandlers = new Set();
+process.on("exit", () => {
+  for (const dispose of [...liveHandlers]) dispose();
+});
+
 export async function sweepStaleAgentDirs({ dir = os.tmpdir(), olderThanMs = 3600 * 1000 } = {}) {
   let names;
   try {
@@ -110,6 +116,7 @@ export function createAiHandler(options = {}) {
   const agents = options.agents || AGENTS;
   const find = options.find || ((name) => findProgram(name));
   const agentTimeoutMs = options.agentTimeoutMs ?? AGENT_TIMEOUT_MS;
+  const warmIdleMs = options.warmIdleMs ?? 5 * 60 * 1000;
   let detectCache = null;
   if (options.sweep !== false) sweepStaleAgentDirs().catch(() => {});
   const modelsCache = new Map();
@@ -216,49 +223,136 @@ export function createAiHandler(options = {}) {
     return models;
   }
 
+  /** Deletes an agent's folder; on Windows an agent that just exited can hold it for a moment. */
+  async function removeFolder(cwd) {
+    await fs.rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {
+      // Still held (often by a hook in the agent's own setup): try once more shortly; the start-up sweep is the backstop.
+      setTimeout(() => fs.rm(cwd, { recursive: true, force: true }).catch(() => {}), 15000).unref();
+    });
+  }
+
+  /** Creates the agent's folder and answer schema, and launches it; it then waits for the prompt on stdin. */
+  async function launch(agent, program, model, toolNames) {
+    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), AGENT_DIR_PREFIX));
+    const schema = answerSchema(toolNames);
+    const schemaPath = path.join(cwd, "answer-schema.json");
+    await fs.writeFile(schemaPath, JSON.stringify(schema));
+    // Fast mode (low thinking effort, Claude Code without the user's plugins/hooks): on the same 5-question
+    // test it kept 5/5 accuracy for Claude Code, Codex and Antigravity and was 1-6.5x faster (2026-10-15).
+    const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd, fast: true });
+    const proc = startAgent({ command: program.command, args: [...program.prefixArgs, ...args], cwd, env: agentEnv({ command: program.command }) });
+    return { cwd, outputFile, proc };
+  }
+
+  /* ── Warm agents: the next agent process is started ahead of time, so its loading
+     (sign-in, setup) happens while the user reads or types. One at a time, stopped when idle. ── */
+
+  const warm = new Map(); // key -> { run, timer }
+  const pending = new Map(); // key -> promise of a launch in progress
+  let disposed = false;
+  const warmKey = (agentId, model, toolNames) => `${agentId}|${model}|${toolNames.join(",")}`;
+
+  function discard(run) {
+    run.proc.kill();
+    removeFolder(run.cwd);
+  }
+
+  function idleTimer(key) {
+    const timer = setTimeout(() => {
+      const entry = warm.get(key);
+      if (entry) {
+        warm.delete(key);
+        discard(entry.run);
+      }
+    }, warmIdleMs);
+    timer.unref?.();
+    return timer;
+  }
+
+  /** A warm process for exactly this agent, model and tool list, if one is still running. */
+  function takeWarm(key) {
+    const entry = warm.get(key);
+    if (!entry) return null;
+    warm.delete(key);
+    clearTimeout(entry.timer);
+    if (entry.run.proc.alive) return entry.run;
+    discard(entry.run);
+    return null;
+  }
+
+  async function warmUp(agentId, model, toolNames) {
+    const agent = agents.find((a) => a.id === agentId);
+    if (!agent || agent.prewarm === false || disposed) return false;
+    const program = find(agent.program);
+    if (!program) return false;
+    const key = warmKey(agentId, model, toolNames);
+    const existing = warm.get(key);
+    if (existing && existing.run.proc.alive) {
+      clearTimeout(existing.timer);
+      existing.timer = idleTimer(key);
+      return true;
+    }
+    if (pending.has(key)) return pending.get(key);
+    for (const [k, entry] of warm) {
+      warm.delete(k);
+      clearTimeout(entry.timer);
+      discard(entry.run);
+    }
+    const started = launch(agent, program, model, toolNames).then((run) => {
+      pending.delete(key);
+      if (disposed) {
+        discard(run);
+        return false;
+      }
+      warm.set(key, { run, timer: idleTimer(key) });
+      return true;
+    }, () => {
+      pending.delete(key);
+      return false;
+    });
+    pending.set(key, started);
+    return started;
+  }
+
+  function dispose() {
+    disposed = true;
+    liveHandlers.delete(dispose);
+    for (const [k, entry] of warm) {
+      warm.delete(k);
+      clearTimeout(entry.timer);
+      discard(entry.run);
+    }
+  }
+  liveHandlers.add(dispose);
+
   async function chatWithAgent(source, chat, res) {
     const { agent, program } = installedAgent(source.agent);
     const toolNames = chat.tools.map((t) => t.function?.name).filter(Boolean);
-    const cwd = await fs.mkdtemp(path.join(os.tmpdir(), AGENT_DIR_PREFIX));
+    const model = String(source.model || "").trim();
+    const run = takeWarm(warmKey(agent.id, model, toolNames)) || await launch(agent, program, model, toolNames);
     const ctrl = new AbortController();
     const onClose = () => { if (!res.writableEnded) ctrl.abort(); };
     res.on("close", onClose);
     try {
-      const schema = answerSchema(toolNames);
-      const schemaPath = path.join(cwd, "answer-schema.json");
-      await fs.writeFile(schemaPath, JSON.stringify(schema));
-      const model = String(source.model || "").trim();
-      // Fast mode (low thinking effort, Claude Code without the user's plugins/hooks): on the same 5-question
-      // test it kept 5/5 accuracy for Claude Code, Codex and Antigravity and was 1-6.5x faster (2026-10-15).
-      const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd, fast: true });
-      const run = await runAgent({
-        command: program.command,
-        args: [...program.prefixArgs, ...args],
-        stdin: agent.stdin ? agent.stdin(buildAgentPrompt(chat)) : buildAgentPrompt(chat),
-        cwd,
-        timeoutMs: agentTimeoutMs,
-        env: agentEnv({ command: program.command }),
-        signal: ctrl.signal,
-      });
-      if (run.timedOut) throw new HttpError(504, `${agent.label} didn't answer within ${Math.round(agentTimeoutMs / 1000)} seconds.`);
-      if (run.spawnError) throw new HttpError(502, `${agent.label} couldn't be started: ${run.spawnError}`);
-      const fileOutput = outputFile ? await fs.readFile(outputFile, "utf8").catch(() => "") : "";
-      const answer = readAnswer([fileOutput, run.stdout], toolNames);
+      const prompt = buildAgentPrompt(chat);
+      const result = await run.proc.send(agent.stdin ? agent.stdin(prompt) : prompt, { timeoutMs: agentTimeoutMs, signal: ctrl.signal });
+      if (result.timedOut) throw new HttpError(504, `${agent.label} didn't answer within ${Math.round(agentTimeoutMs / 1000)} seconds.`);
+      if (result.spawnError) throw new HttpError(502, `${agent.label} couldn't be started: ${result.spawnError}`);
+      const fileOutput = run.outputFile ? await fs.readFile(run.outputFile, "utf8").catch(() => "") : "";
+      const answer = readAnswer([fileOutput, result.stdout], toolNames);
       if (answer) {
         return { text: answer.reply, toolCalls: answer.actions.map((a, i) => ({ id: `agent-${i}`, name: a.tool, arguments: a.args_json })) };
       }
-      if (run.code !== 0) {
-        const detail = agentErrorMessage(run.stderr, run.stdout) || `exit code ${run.code}`;
+      if (result.code !== 0) {
+        const detail = agentErrorMessage(result.stderr, result.stdout) || `exit code ${result.code}`;
         throw new HttpError(502, `${agent.label} stopped with an error: ${detail}`);
       }
-      return { text: fallbackText(fileOutput || run.stdout) || `${agent.label} didn't answer.`, toolCalls: [] };
+      return { text: fallbackText(fileOutput || result.stdout) || `${agent.label} didn't answer.`, toolCalls: [] };
     } finally {
       res.off("close", onClose);
-      // Retries: on Windows an agent that just exited can hold the folder for a moment.
-      await fs.rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {
-        // Still held (often by a hook in the agent's own setup): try once more shortly; the start-up sweep is the backstop.
-        setTimeout(() => fs.rm(cwd, { recursive: true, force: true }).catch(() => {}), 15000).unref();
-      });
+      await removeFolder(run.cwd);
+      // Get the next one ready while the user reads this answer.
+      warmUp(agent.id, model, toolNames).catch(() => {});
     }
   }
 
@@ -276,6 +370,12 @@ export function createAiHandler(options = {}) {
       return send(res, 200, { models: await listAgentModels(url.searchParams.get("agent")) });
     }
 
+    if (parts[0] === "warm" && req.method === "POST") {
+      const body = await readJson(req);
+      const toolNames = Array.isArray(body.toolNames) ? body.toolNames.filter((n) => typeof n === "string" && n.length <= 64).slice(0, 50) : [];
+      return send(res, 200, { warmed: await warmUp(String(body.agent || ""), String(body.model || "").trim(), toolNames) });
+    }
+
     if (parts[0] === "chat" && req.method === "POST") {
       const body = await readJson(req);
       const chat = checkedChat(body);
@@ -289,15 +389,19 @@ export function createAiHandler(options = {}) {
     throw new HttpError(404, "Not found.");
   }
 
-  return (req, res) => {
+  const handler = (req, res) => {
     route(req, res).catch((err) => send(res, err.status || 500, { error: err.status ? err.message : "Unexpected error in Copilot." }));
   };
+  /** Stops any warm agent; call when the server closes. */
+  handler.dispose = dispose;
+  return handler;
 }
 
 export function aiRelay(options = {}) {
   const handler = createAiHandler(options);
   const mount = (server) => {
     server.middlewares.use("/api/ai", handler);
+    server.httpServer?.once("close", handler.dispose);
   };
   return { name: "calendash-ai", configureServer: mount, configurePreviewServer: mount };
 }

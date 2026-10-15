@@ -166,6 +166,8 @@ export function createDesktopServer(options = {}) {
     stream.pipe(res);
   });
 
+  // Stop any agent CalenDash started ahead of the next message.
+  server.on("close", () => aiHandler.dispose?.());
   return server;
 }
 

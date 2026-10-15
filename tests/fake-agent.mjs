@@ -9,6 +9,15 @@ import fs from "node:fs";
 
 const argv = process.argv.slice(2);
 const mode = process.env.FAKE_AGENT_MODE || "json";
+const startedAt = Date.now();
+
+// FAKE_AGENT_PIDFILE: append "<pid>" when the process starts (to check warm processes get stopped).
+if (process.env.FAKE_AGENT_PIDFILE && !argv.includes("--version")) fs.appendFileSync(process.env.FAKE_AGENT_PIDFILE, `${process.pid}\n`);
+// FAKE_AGENT_DIE_ONCE: if this file exists, delete it and exit at once (a warm process that died early).
+if (process.env.FAKE_AGENT_DIE_ONCE && fs.existsSync(process.env.FAKE_AGENT_DIE_ONCE)) {
+  fs.rmSync(process.env.FAKE_AGENT_DIE_ONCE);
+  process.exit(0);
+}
 
 if (argv.includes("--version")) {
   console.log("fake-agent 1.2.3");
@@ -25,7 +34,7 @@ process.stdin.on("data", (chunk) => { stdin += chunk; });
 process.stdin.on("end", () => {
   if (process.env.FAKE_AGENT_RECORD) {
     fs.writeFileSync(process.env.FAKE_AGENT_RECORD, JSON.stringify({
-      argv, stdin, cwd: process.cwd(), pid: process.pid, files: fs.readdirSync(process.cwd()),
+      argv, stdin, cwd: process.cwd(), pid: process.pid, files: fs.readdirSync(process.cwd()), startedAt,
     }));
   }
   const answer = {

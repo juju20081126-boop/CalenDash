@@ -284,6 +284,8 @@ export const AGENTS = [
     id: "agy",
     label: AGENT_LABELS.agy,
     program: "agy",
+    // Started ahead of time it answered slower (model time 14-48 s vs 10-12 s cold, Oct 15), so it starts per message.
+    prewarm: false,
     // Plan mode doesn't switch Antigravity's tools off: it can still run sandboxed commands, e.g. to list files.
     readOnlyNote: "Plan mode: Antigravity can still run sandboxed commands, for example to list files. In testing it refused to change files or go online, but CalenDash can't switch its tools off.",
     listModels: (run) => run(["models"]).then((r) => parseModelLines(r.stdout)),
