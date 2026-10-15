@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CalenDash — Free Local-First Calendar & Planner for Windows and Mac</title>
+    <meta
+      name="description"
+      content="A fast, private, local-first calendar and planner that syncs with Google, Apple, and Outlook. Download free for Windows and macOS."
+    />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='2' y='2' width='36' height='36' rx='12' fill='%23131313'/%3E%3Crect x='12' y='15' width='3.2' height='10' rx='1.6' fill='%23ffffff'/%3E%3Crect x='18.4' y='12' width='3.2' height='16' rx='1.6' fill='%23ffffff'/%3E%3Crect x='24.8' y='15' width='3.2' height='10' rx='1.6' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #dfe0de;
+        --wallpaper:
+          radial-gradient(60% 55% at 8% 0%, rgba(164, 214, 222, 0.55), transparent 70%),
+          radial-gradient(50% 50% at 100% 100%, rgba(214, 205, 245, 0.45), transparent 70%),
+          #dfe0de;
+        --frame: #f5f5f4;
+        --card: #ffffff;
+        --card-2: #fafafa;
+        --fill: #f2f2f1;
+        --fill-strong: #e9e9e8;
+        --line: #ececeb;
+        --line-strong: #e1e1e0;
+        --ink: #131313;
+        --ink-2: #6b6b70;
+        --ink-3: #a3a3a8;
+        --accent: #131313;
+        --on-accent: #ffffff;
+        --accent-blue: #4f46e5;
+        --ok: #2fa774;
+        --shadow-sm: 0 1px 2px rgba(17, 17, 17, 0.05);
+        --shadow-md: 0 6px 24px rgba(17, 17, 17, 0.08);
+        --shadow-lg: 0 20px 48px rgba(17, 17, 17, 0.12);
+        --r-xl: 28px;
+        --r-lg: 20px;
+        --r-md: 14px;
+        --r-sm: 10px;
+        --r-pill: 999px;
+      }
+
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --page: #0c0c0d;
+        --wallpaper:
+          radial-gradient(60% 55% at 8% 0%, rgba(60, 110, 120, 0.35), transparent 70%),
+          radial-gradient(50% 50% at 100% 100%, rgba(90, 70, 150, 0.28), transparent 70%),
+          #0c0c0d;
+        --frame: #151516;
+        --card: #1c1c1e;
+        --card-2: #202022;
+        --fill: #262628;
+        --fill-strong: #2f2f32;
+        --line: #2a2a2d;
+        --line-strong: #343438;
+        --ink: #f2f2f3;
+        --ink-2: #a1a1a8;
+        --ink-3: #6c6c73;
+        --accent: #f2f2f3;
+        --on-accent: #111111;
+        --accent-blue: #6366f1;
+        --ok: #34d399;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 30px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--wallpaper);
+        background-attachment: fixed;
+        color: var(--ink);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+
+      /* Header */
+      header {
+        padding: 24px 0 16px;
+      }
+      .nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 700;
+        font-size: 1.1875rem;
+        letter-spacing: -0.02em;
+      }
+      .brand-icon {
+        width: 36px;
+        height: 36px;
+        background: var(--ink);
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2.5px;
+      }
+      .brand-bar {
+        width: 3px;
+        background: var(--page);
+        border-radius: 2px;
+      }
+      .brand-bar.short { height: 10px; }
+      .brand-bar.tall { height: 16px; }
+
+      .theme-btn {
+        background: var(--card);
+        border: 1px solid var(--line);
+        color: var(--ink);
+        padding: 8px 14px;
+        border-radius: var(--r-pill);
+        font-size: 0.8125rem;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: var(--shadow-sm);
+        transition: transform 0.15s, background 0.15s;
+      }
+      .theme-btn:hover {
+        background: var(--fill);
+      }
+      .theme-btn:active {
+        transform: scale(0.97);
+      }
+
+      /* Hero */
+      .hero {
+        text-align: center;
+        padding: 48px 0 32px;
+      }
+      .tagline-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: color-mix(in srgb, var(--accent) 8%, var(--card));
+        border: 1px solid var(--line);
+        padding: 4px 14px;
+        border-radius: var(--r-pill);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--ink);
+        margin-bottom: 20px;
+      }
+      .hero-title {
+        font-size: 3rem;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1.15;
+        margin-bottom: 16px;
+      }
+      .hero-sub {
+        font-size: 1.125rem;
+        color: var(--ink-2);
+        max-width: 620px;
+        margin: 0 auto 36px;
+        letter-spacing: -0.01em;
+      }
+
+      /* Download Area */
+      .dl-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 48px;
+      }
+      .dl-btn {
+        background: var(--ink);
+        color: var(--page);
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 16px 40px;
+        border-radius: var(--r-pill);
+        font-size: 1.125rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+        box-shadow: var(--shadow-md);
+        transition: transform 0.15s, opacity 0.15s;
+        min-width: 290px;
+      }
+      .dl-btn:hover {
+        opacity: 0.92;
+        transform: translateY(-1px);
+      }
+      .dl-btn:active {
+        transform: scale(0.98);
+      }
+      .dl-sub {
+        font-size: 0.75rem;
+        font-weight: 400;
+        opacity: 0.78;
+        margin-top: 3px;
+      }
+      .dl-alt {
+        font-size: 0.8125rem;
+        color: var(--ink-2);
+      }
+      .dl-alt a {
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      /* Cards Grid */
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 56px;
+      }
+      .feat-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        padding: 24px;
+        box-shadow: var(--shadow-sm);
+      }
+      .feat-icon {
+        font-size: 1.5rem;
+        margin-bottom: 12px;
+      }
+      .feat-title {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+        letter-spacing: -0.01em;
+      }
+      .feat-text {
+        font-size: 0.84375rem;
+        color: var(--ink-2);
+        line-height: 1.45;
+      }
+
+      /* First-Open Instructions Section */
+      .guide-section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--r-xl);
+        padding: 36px 32px;
+        margin-bottom: 56px;
+        box-shadow: var(--shadow-md);
+      }
+      .guide-header {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .guide-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin-bottom: 8px;
+      }
+      .guide-desc {
+        font-size: 0.90625rem;
+        color: var(--ink-2);
+        max-width: 580px;
+        margin: 0 auto;
+      }
+
+      /* OS Tabs */
+      .os-tabs {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 28px;
+      }
+      .os-tab {
+        background: var(--fill);
+        border: 1px solid transparent;
+        color: var(--ink-2);
+        padding: 8px 20px;
+        border-radius: var(--r-pill);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .os-tab.active {
+        background: var(--ink);
+        color: var(--page);
+      }
+
+      .guide-pane {
+        display: none;
+      }
+      .guide-pane.active {
+        display: block;
+      }
+
+      .step-row {
+        display: flex;
+        gap: 24px;
+        margin-bottom: 24px;
+        align-items: flex-start;
+      }
+      .step-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--fill);
+        border: 1px solid var(--line-strong);
+        color: var(--ink);
+        font-weight: 700;
+        font-size: 0.8125rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 4px;
+      }
+      .step-content {
+        flex: 1;
+      }
+      .step-heading {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .step-detail {
+        font-size: 0.84375rem;
+        color: var(--ink-2);
+        margin-bottom: 12px;
+      }
+
+      /* Mock Windows SmartScreen Dialog */
+      .mock-win {
+        background: #005a9e;
+        color: #ffffff;
+        border-radius: 8px;
+        padding: 24px 28px;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        max-width: 520px;
+      }
+      .mock-win-title {
+        font-size: 1.35rem;
+        font-weight: 300;
+        margin-bottom: 16px;
+      }
+      .mock-win-body {
+        font-size: 0.8125rem;
+        line-height: 1.45;
+        margin-bottom: 18px;
+        opacity: 0.92;
+      }
+      .mock-win-link {
+        color: #99d9ea;
+        text-decoration: underline;
+        font-weight: 600;
+        display: inline-block;
+        margin-bottom: 16px;
+      }
+      .mock-win-details {
+        background: rgba(0, 0, 0, 0.18);
+        border-radius: 4px;
+        padding: 10px 14px;
+        font-size: 0.78125rem;
+        margin-bottom: 18px;
+        border-left: 3px solid #99d9ea;
+      }
+      .mock-win-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .mock-win-btn {
+        background: #e1e1e1;
+        color: #000000;
+        border: none;
+        padding: 6px 20px;
+        font-size: 0.8125rem;
+        border-radius: 2px;
+        font-weight: 500;
+      }
+      .mock-win-btn.primary {
+        background: #ffffff;
+        outline: 2px solid #ffffff;
+        font-weight: 600;
+      }
+
+      /* Mock macOS Alert & System Settings */
+      .mock-mac {
+        background: #2a2a2c;
+        color: #ffffff;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        padding: 22px;
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+        max-width: 500px;
+      }
+      .mock-mac-header {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        margin-bottom: 16px;
+      }
+      .mock-mac-icon {
+        width: 38px;
+        height: 38px;
+        background: #ffaa00;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+      }
+      .mock-mac-title {
+        font-size: 0.9375rem;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .mock-mac-sub {
+        font-size: 0.78125rem;
+        color: #b5b5ba;
+        line-height: 1.35;
+      }
+      .mock-mac-box {
+        background: #1c1c1e;
+        border: 1px solid #3a3a3c;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 16px;
+        font-size: 0.8125rem;
+      }
+      .mock-mac-setting-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .mock-mac-btn {
+        background: #3a3a3c;
+        color: #ffffff;
+        border: none;
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+      .mock-mac-btn.open-anyway {
+        background: #007aff;
+        font-weight: 600;
+      }
+
+      /* Footer */
+      footer {
+        margin-top: auto;
+        padding: 32px 0 40px;
+        border-top: 1px solid var(--line);
+        background: color-mix(in srgb, var(--card) 40%, transparent);
+      }
+      .foot-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 0.8125rem;
+        color: var(--ink-2);
+      }
+      .foot-links {
+        display: flex;
+        gap: 18px;
+      }
+      .foot-links a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      /* Responsive 390px */
+      @media (max-width: 768px) {
+        .hero-title {
+          font-size: 2.125rem;
+        }
+        .card-grid {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .step-row {
+          flex-direction: column;
+          gap: 12px;
+        }
+        .guide-section {
+          padding: 24px 18px;
+        }
+        .foot-row {
+          flex-direction: column;
+          text-align: center;
+          gap: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container nav-row">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <span class="brand-bar short"></span>
+            <span class="brand-bar tall"></span>
+            <span class="brand-bar short"></span>
+          </div>
+          <span>CalenDash</span>
+        </div>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle theme">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <div class="tagline-pill">
+          <span>✨</span>
+          <span>100% Local-First Desktop App</span>
+        </div>
+        <h1 class="hero-title">Your personal calendar, tasks & focus space</h1>
+        <p class="hero-sub">
+          A fast, elegant desktop planner for students and thinkers. Syncs with Google, Outlook, and Apple
+          calendars without storing your data on central servers. Free and open source.
+        </p>
+
+        <div class="dl-wrap">
+          <a id="mainDownloadBtn" href="https://github.com/juju20081126-boop/CalenDash/releases" class="dl-btn">
+            <span id="mainDownloadText">Download CalenDash</span>
+            <span id="mainDownloadSub" class="dl-sub">Windows 10 / 11 (.exe)</span>
+          </a>
+          <div id="altDownload" class="dl-alt">
+            Looking for <a id="altDownloadLink" href="https://github.com/juju20081126-boop/CalenDash/releases">macOS (.dmg)</a>?
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 Key Value Props -->
+      <section class="card-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🔒</div>
+          <h2 class="feat-title">100% Local-First</h2>
+          <p class="feat-text">
+            All your schedule, assignments, to-dos and notes stay strictly on your computer. No accounts, no telemetry, no tracking.
+          </p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🔄</div>
+          <h2 class="feat-title">Google & iCal Sync</h2>
+          <p class="feat-text">
+            Connect Google Calendar with one-click desktop OAuth, or subscribe to university Canvas/webcal feeds seamlessly.
+          </p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">⚡</div>
+          <h2 class="feat-title">Fast & Native</h2>
+          <p class="feat-text">
+            Instant startup, keyboard-driven navigation, focus timer, and AI assistant using your own Gemini key.
+          </p>
+        </div>
+      </section>
+
+      <!-- First-Open Guide with HTML/CSS Mock Dialogs -->
+      <section class="guide-section">
+        <div class="guide-header">
+          <h2 class="guide-title">How to open on first launch</h2>
+          <p class="guide-desc">
+            CalenDash is independent open-source software and not code-signed with expensive certificates.
+            Windows and macOS will display a standard one-time protection prompt.
+          </p>
+        </div>
+
+        <div class="os-tabs" role="tablist">
+          <button id="tabWin" class="os-tab active" role="tab" type="button" aria-selected="true">
+            Windows Instructions
+          </button>
+          <button id="tabMac" class="os-tab" role="tab" type="button" aria-selected="false">
+            macOS Instructions
+          </button>
+        </div>
+
+        <!-- Windows Tab Pane -->
+        <div id="paneWin" class="guide-pane active" role="tabpanel">
+          <div class="step-row">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <h3 class="step-heading">Download and run the installer</h3>
+              <p class="step-detail">
+                Double-click <code>CalenDash Setup.exe</code>. It installs per-user in seconds with no administrator rights needed.
+              </p>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h3 class="step-heading">Click "More info" on the SmartScreen dialog</h3>
+              <p class="step-detail">
+                Windows Defender will display "Windows protected your PC". Click the underlined <strong>More info</strong> link.
+              </p>
+              <!-- Mock Windows SmartScreen UI -->
+              <div class="mock-win" aria-label="Mock Windows SmartScreen">
+                <div class="mock-win-title">Windows protected your PC</div>
+                <div class="mock-win-body">
+                  Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.
+                </div>
+                <span class="mock-win-link">More info</span>
+                <div class="mock-win-details">
+                  App: <strong>CalenDash Setup.exe</strong><br />
+                  Publisher: Unknown publisher
+                </div>
+                <div class="mock-win-actions">
+                  <button class="mock-win-btn primary" type="button">Run anyway</button>
+                  <button class="mock-win-btn" type="button">Don't run</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <h3 class="step-heading">Click "Run anyway"</h3>
+              <p class="step-detail">
+                CalenDash opens immediately. Shortcuts are added to your Start Menu and Desktop.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- macOS Tab Pane -->
+        <div id="paneMac" class="guide-pane" role="tabpanel">
+          <div class="step-row">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <h3 class="step-heading">Open the DMG and drag to Applications</h3>
+              <p class="step-detail">
+                Double-click <code>CalenDash.dmg</code> and drag the CalenDash icon into your Applications folder.
+              </p>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h3 class="step-heading">First open: macOS blocks unidentified developers</h3>
+              <p class="step-detail">
+                When you first click CalenDash, macOS shows an alert stating Apple cannot check it for malicious software. Click <strong>Done</strong>.
+              </p>
+              <!-- Mock macOS Alert UI -->
+              <div class="mock-mac" aria-label="Mock macOS Gatekeeper Dialog">
+                <div class="mock-mac-header">
+                  <div class="mock-mac-icon" aria-hidden="true">⚠️</div>
+                  <div>
+                    <div class="mock-mac-title">“CalenDash” cannot be opened</div>
+                    <div class="mock-mac-sub">
+                      Apple cannot check it for malicious software. This software needs to be updated. Contact the developer for more information.
+                    </div>
+                  </div>
+                </div>
+                <div class="mock-mac-box">
+                  <div class="mock-mac-setting-row">
+                    <span>System Settings → Privacy & Security</span>
+                    <button class="mock-mac-btn open-anyway" type="button">Open Anyway</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <h3 class="step-heading">Open System Settings → Privacy & Security → Open Anyway</h3>
+              <p class="step-detail">
+                Go to <strong>System Settings → Privacy & Security</strong>, scroll down to the Security section, click <strong>Open Anyway</strong>, and enter your password. You only need to do this once.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container foot-row">
+        <div>
+          CalenDash • Free, local-first calendar & task planner under the MIT License.
+        </div>
+        <div class="foot-links">
+          <a href="https://github.com/juju20081126-boop/CalenDash/blob/master/TERMS_OF_SERVICE.md" target="_blank" rel="noreferrer">Terms & Privacy</a>
+          <a href="https://github.com/juju20081126-boop/CalenDash/releases" target="_blank" rel="noreferrer">All Releases</a>
+          <a href="https://github.com/juju20081126-boop/CalenDash" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        // Theme Toggle
+        var doc = document.documentElement;
+        var themeToggle = document.getElementById("themeToggle");
+        var themeIcon = document.getElementById("themeIcon");
+        var themeLabel = document.getElementById("themeLabel");
+
+        function applyTheme(isDark) {
+          if (isDark) {
+            doc.setAttribute("data-theme", "dark");
+            themeIcon.textContent = "☀️";
+            themeLabel.textContent = "Light";
+          } else {
+            doc.removeAttribute("data-theme");
+            themeIcon.textContent = "🌙";
+            themeLabel.textContent = "Dark";
+          }
+        }
+
+        var savedTheme = null;
+        try { savedTheme = localStorage.getItem("calendash-site-theme"); } catch (e) {}
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(savedTheme === "dark" || (!savedTheme && prefersDark));
+
+        themeToggle.addEventListener("click", function () {
+          var isDark = doc.getAttribute("data-theme") === "dark";
+          var next = !isDark;
+          applyTheme(next);
+          try { localStorage.setItem("calendash-site-theme", next ? "dark" : "light"); } catch (e) {}
+        });
+
+        // OS Detection & Tabs
+        var tabWin = document.getElementById("tabWin");
+        var tabMac = document.getElementById("tabMac");
+        var paneWin = document.getElementById("paneWin");
+        var paneMac = document.getElementById("paneMac");
+
+        var mainDlBtn = document.getElementById("mainDownloadBtn");
+        var mainDlText = document.getElementById("mainDownloadText");
+        var mainDlSub = document.getElementById("mainDownloadSub");
+        var altDl = document.getElementById("altDownload");
+
+        function detectOS() {
+          var ua = navigator.userAgent || "";
+          var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+          if (/Mac/i.test(platform) || /Mac/i.test(ua)) return "mac";
+          return "windows";
+        }
+
+        var detectedOS = detectOS();
+
+        function selectTab(os) {
+          if (os === "mac") {
+            tabMac.classList.add("active");
+            tabMac.setAttribute("aria-selected", "true");
+            tabWin.classList.remove("active");
+            tabWin.setAttribute("aria-selected", "false");
+            paneMac.classList.add("active");
+            paneWin.classList.remove("active");
+          } else {
+            tabWin.classList.add("active");
+            tabWin.setAttribute("aria-selected", "true");
+            tabMac.classList.remove("active");
+            tabMac.setAttribute("aria-selected", "false");
+            paneWin.classList.add("active");
+            paneMac.classList.remove("active");
+          }
+        }
+
+        tabWin.addEventListener("click", function () { selectTab("windows"); });
+        tabMac.addEventListener("click", function () { selectTab("mac"); });
+
+        selectTab(detectedOS);
+
+        // GitHub Release Asset Resolution
+        var REPO = "juju20081126-boop/CalenDash";
+        var LATEST_API = (window.__CALENDASH_OVERRIDE_API__) || ("https://api.github.com/repos/" + REPO + "/releases/latest");
+        var RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
+
+        var winUrl = RELEASES_PAGE;
+        var macUrl = RELEASES_PAGE;
+
+        function updateButtons() {
+          if (detectedOS === "mac") {
+            mainDlBtn.href = macUrl;
+            mainDlText.textContent = "Download for Mac";
+            mainDlSub.textContent = "Universal DMG (Apple Silicon & Intel)";
+            altDl.innerHTML = 'Looking for <a href="' + winUrl + '">Windows installer (.exe)</a>?';
+          } else {
+            mainDlBtn.href = winUrl;
+            mainDlText.textContent = "Download for Windows";
+            mainDlSub.textContent = "Windows 10 / 11 (.exe)";
+            altDl.innerHTML = 'Looking for <a href="' + macUrl + '">macOS version (.dmg)</a>?';
+          }
+        }
+
+        updateButtons();
+
+        fetch(LATEST_API, { signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined })
+          .then(function (r) {
+            if (!r.ok) return null;
+            return r.json();
+          })
+          .then(function (rel) {
+            if (!rel || !Array.isArray(rel.assets)) return;
+            rel.assets.forEach(function (asset) {
+              if (asset.name && asset.name.endsWith(".exe")) {
+                winUrl = asset.browser_download_url;
+              }
+              if (asset.name && asset.name.endsWith(".dmg")) {
+                macUrl = asset.browser_download_url;
+              }
+            });
+            updateButtons();
+          })
+          .catch(function () {
+            // Falls back to RELEASES_PAGE quietly
+          });
+      })();
+    </script>
+  </body>
+</html>

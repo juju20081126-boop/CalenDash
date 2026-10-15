@@ -28,15 +28,29 @@ on the AI assistant (see [AI assistant](#ai-assistant)).
 
 Use **Settings → Your data** to download a backup or move to another computer.
 
-## Install & Setup
+## Download the Desktop App
+
+The easiest way to use CalenDash on Windows or Mac. No terminal, no Node.js, and no account needed.
+
+- **Windows:** Download the latest `CalenDash Setup.exe` from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Double-click to install. On the "Windows protected your PC" screen, click **More info → Run anyway**.
+- **macOS:** Download the latest `CalenDash.dmg` from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Drag CalenDash into your Applications folder. On first open, macOS will state the app cannot be opened because Apple cannot check it for malicious software. Click **Done**, then go to **System Settings → Privacy & Security**, scroll to the Security section, click **Open Anyway**, and enter your password.
+
+### Moving data from the browser version
+If you previously used CalenDash in your web browser:
+1. In your browser version, go to **Settings → Your data → Export data** and download your backup JSON.
+2. In the CalenDash desktop app, go to **Settings → Your data → Import data** and select that file.
+
+---
+
+## Run from Source (Developers & Linux)
 
 You need [Node.js](https://nodejs.org/) 20.19 or newer (pick the LTS download).
 
-### Guided Interactive Installer (Recommended)
+### Guided Interactive Installer
 An interactive setup wizard walks you through accepting the [Terms of Service](TERMS_OF_SERVICE.md), lets you choose exactly what to install (dependencies, template data, production build, desktop shortcut), and handles setup automatically:
 
 - **Windows:** double-click **`install.bat`** (or run `npm run setup`)
-- **macOS:** double-click **`install.command`** (first time: right-click → Open)
+- **macOS:** double-click **`install.command`**
 - **Linux:** run `./install.sh`
 
 ### Quick Launch (Direct Start)
@@ -44,10 +58,8 @@ An interactive setup wizard walks you through accepting the [Terms of Service](T
 - **macOS:** double-click **`start.command`**
 - **Linux:** run `./start.sh`
 
-The first launch installs everything (about a minute). Every launch then builds CalenDash
-(a few seconds) and your browser opens at <http://localhost:5173>. Keep the window open while
-you use CalenDash. Close it to stop. If the build ever fails, the launcher says so and opens
-CalenDash in development mode instead.
+The first launch installs dependencies (about a minute). Every launch then builds CalenDash
+and opens your browser at <http://localhost:5173>. Keep the window open while you use CalenDash.
 
 Prefer a terminal?
 
@@ -59,12 +71,10 @@ npm run build
 npm run preview -- --port 5173
 ```
 
-Or run `npm run setup` for the guided installer.
-
-Working on the code? `npm run dev` runs the development server with instant reload.
-
-Windows users can also generate a desktop shortcut anytime with:
-`powershell -ExecutionPolicy Bypass -File create-shortcut.ps1`
+Working on the desktop app?
+- `npm run desktop`: builds the web app and runs the Electron desktop application.
+- `npm run dev`: runs the Vite development server with hot module replacement.
+- `npm run dist`: packages the installer locally for your current operating system.
 
 ## Terms of Service & Privacy
 CalenDash is 100% local-first and stores your schedules, tasks, notes, and credentials on your computer. Please see [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md) for full terms, privacy guarantees, and open-source license details.
