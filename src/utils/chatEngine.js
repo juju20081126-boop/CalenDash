@@ -1,46 +1,9 @@
 import { format, addDays, startOfDay, parseISO } from "date-fns";
 import { stripMarkdown } from "./stripMarkdown.js";
 import { TOOLS, checkTool } from "./assistantTools.js";
-import { isTaskDone } from "./events.js";
+import { buildContext } from "./aiContext.js";
 import { getSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs } from "./aiSource.js";
 import { GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "../../server/ai/providers.js";
-
-/* ── Context snapshot for the AI ── */
-
-const CONTEXT_PAST_DAYS = 7;
-const CONTEXT_FUTURE_DAYS = 60;
-const CONTEXT_MAX_EVENTS = 200;
-
-function buildContext(data) {
-  const today = startOfDay(new Date());
-  const fromKey = format(addDays(today, -CONTEXT_PAST_DAYS), "yyyy-MM-dd");
-  const toKey = format(addDays(today, CONTEXT_FUTURE_DAYS), "yyyy-MM-dd");
-  const tasks = (data.tasks || []).map((t) => ({
-    id: String(t.id),
-    title: t.title,
-    due: t.due,
-    class: t.class || undefined,
-    done: isTaskDone(t),
-    overdue: !!t.overdue,
-  }));
-  // Only events stored in CalenDash (local and Google) can be changed; a window keeps the prompt small.
-  const events = Object.entries(data.events || {})
-    .filter(([date]) => date >= fromKey && date <= toKey)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([date, items]) => items.map((e) => ({
-      uid: e.uid, date, title: e.title, time: e.time, duration_minutes: e.duration, location: e.location || undefined,
-    })))
-    .slice(0, CONTEXT_MAX_EVENTS);
-  return {
-    name: data.profile?.name || undefined,
-    school: data.profile?.school || undefined,
-    classes: (data.classes || []).map((c) => c.name),
-    tasks,
-    events,
-    todos: (data.todos || []).map((t) => ({ id: String(t.id), date: t.date, text: t.text, done: !!t.done })),
-    emails: (data.gmail || []).map((m) => ({ from: m.from, subject: m.subject })),
-  };
-}
 
 /* ─── AI call with tool support ─── */
 
@@ -96,6 +59,7 @@ Rules:
 - Be concise. No markdown, no bold, no symbols, no italics.
 - For lists, use simple dashes.
 - To add, change, complete or delete tasks, events or to-dos, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes.
+- subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them.
 - Use ids and uids exactly as they appear in the data. Work out dates like "Friday" from today's date; "Friday" means the next one coming up.
 - If a request is unclear (which task? what day?), ask a short question instead of guessing.
 - Do not mention that you are an AI.`;
