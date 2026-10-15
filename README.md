@@ -32,8 +32,8 @@ Use **Settings → Your data** to download a backup or move to another computer.
 
 The easiest way to use CalenDash on Windows or Mac. No terminal, no Node.js, and no account needed.
 
-- **Windows:** Download the latest `CalenDash Setup.exe` from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Double-click to install. On the "Windows protected your PC" screen, click **More info → Run anyway**.
-- **macOS:** Download the latest `CalenDash.dmg` from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Drag CalenDash into your Applications folder. On first open, macOS will state the app cannot be opened because Apple cannot check it for malicious software. Click **Done**, then go to **System Settings → Privacy & Security**, scroll to the Security section, click **Open Anyway**, and enter your password.
+- **Windows:** Download the latest `CalenDash-Setup-<version>.exe` (for example `CalenDash-Setup-2.0.0.exe`) from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Double-click to install. On the "Windows protected your PC" screen, click **More info → Run anyway**.
+- **macOS:** Download the latest `CalenDash-<version>-universal.dmg` (for example `CalenDash-2.0.0-universal.dmg`) from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Drag CalenDash into your Applications folder. On first open, macOS will state the app cannot be opened because Apple cannot check it for malicious software. Click **Done**, then go to **System Settings → Privacy & Security**, scroll to the Security section, click **Open Anyway**, and enter your password.
 
 ### Moving data from the browser version
 If you previously used CalenDash in your web browser:

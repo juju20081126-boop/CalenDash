@@ -223,12 +223,17 @@ the app-data folder; you tell him the exact path.
 **CHECKPOINT M4:** stop and ask Justin before pushing anything. With his
 go-ahead:
 1. Push the `desktop-app` branch and confirm `ci.yml` passes.
-2. Push a test tag `v2.0.0-rc.1` and confirm a draft release appears with both
-   `.exe` and `.dmg`.
+2. Merge `desktop-app` into `master`, then push the tag `v2.0.0` from
+   `master`. The tag must be `v` plus the `version` in `package.json`
+   (electron-builder names the release after that version, so a tag like
+   `v2.0.0-rc.1` wouldn't match). Confirm a **draft** release appears with
+   both the `.exe` and the `.dmg`. Nothing is public until Justin publishes
+   the draft.
 3. Ask Justin to install the `.exe` from that draft and do a real Google
    sign-in. This is what checks the built-in key; the M1 check used his own
    key instead.
-4. Ask whether to delete that test draft and tag afterwards.
+4. If the draft is broken, ask whether to delete the draft and the tag before
+   retrying.
 
 **Pass when:** you've shared links to the passing CI run, the release run, and
 the draft release.
@@ -310,8 +315,9 @@ the draft release.
    - Add the repo secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
    - After the M6 history scan is clean, make the repo **public**.
    - Enable **Pages**, with Source set to GitHub Actions.
-3. **Release:** push the tag `v2.0.0` when told to, test on the borrowed Mac
-   using `docs/mac-test-checklist.md`, then publish the draft release.
+3. **Release:** merge `desktop-app` into `master`, push the tag `v2.0.0` from
+   `master` when told to, test on the borrowed Mac using
+   `docs/mac-test-checklist.md`, then publish the draft release.
 
 ## Out of scope
 

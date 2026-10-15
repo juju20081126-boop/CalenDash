@@ -9,8 +9,8 @@ Hardware & OS:
 ---
 
 ## 1. Download & Installation
-- [ ] Visit the download page (or the GitHub Release draft page) and download `CalenDash-2.0.0.dmg`.
-- [ ] Double-click `CalenDash-2.0.0.dmg` to open the disk image.
+- [ ] Visit the download page (or the GitHub Release draft page) and download `CalenDash-2.0.0-universal.dmg`.
+- [ ] Double-click `CalenDash-2.0.0-universal.dmg` to open the disk image.
 - [ ] Verify the DMG layout shows the CalenDash icon and the Applications shortcut.
 - [ ] Drag CalenDash into `/Applications`.
 - [ ] Eject the disk image.
