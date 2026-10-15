@@ -28,6 +28,7 @@ const loaders = {
   todos: () => import("./components/TodosPage.jsx"),
   notes: () => import("./components/NotesPage.jsx"),
   classes: () => import("./components/ClassesPage.jsx"),
+  copilot: () => import("./components/CopilotPage.jsx"),
   settings: () => import("./components/SettingsPage.jsx"),
   chat: () => import("./components/ChatBot.jsx"),
   focus: () => import("./components/FocusMode.jsx"),
@@ -40,6 +41,7 @@ const TasksPage = lazy(loaders.tasks);
 const TodosPage = lazy(loaders.todos);
 const NotesPage = lazy(loaders.notes);
 const ClassesPage = lazy(loaders.classes);
+const CopilotPage = lazy(loaders.copilot);
 const SettingsPage = lazy(loaders.settings);
 const ChatBot = lazy(loaders.chat);
 const FocusMode = lazy(loaders.focus);
@@ -61,11 +63,13 @@ const NOTIF_CHECKED_KEY = "calendash-notif-checked";
 const PAGE_KEY = "calendash-page";
 const COLLAPSED_KEY = "calendash-sidebar-collapsed";
 
-const KEY_TO_PAGE = { ...Object.fromEntries(NAV.map((n) => [n.key, n.id])), "7": "settings" };
+const KEY_TO_PAGE = { ...Object.fromEntries(NAV.map((n) => [n.key, n.id])), "8": "settings" };
 const PAGES = new Set([...NAV.map((n) => n.id), "settings"]);
+// Pages that fill the height and scroll inside themselves.
+const FIXED_PAGES = new Set(["schedule", "copilot"]);
 
 const SHORTCUTS = [
-  { group: "Go to", items: [["1–6", "Overview, Schedule, Tasks, To-dos, Notes, Classes"], ["7", "Settings"]] },
+  { group: "Go to", items: [["1–7", "Overview, Schedule, Tasks, To-dos, Notes, Classes, Copilot"], ["8", "Settings"]] },
   { group: "Create", items: [["N", "New event, task or to-do"]] },
   { group: "Schedule", items: [["T", "Jump to today"], ["← →", "Previous / next"]] },
   { group: "Other", items: [["F", "Focus timer"], ["D", "Toggle dark mode"], ["?", "Show shortcuts"], ["Esc", "Close"]] },
@@ -118,6 +122,8 @@ function Shell({ theme }) {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [anchor, setAnchor] = useState(() => new Date());
   const [view, setView] = useState(() => readLocal("calendash-view", "week"));
+  // The Copilot page's empty space; the chat draws itself there while it exists.
+  const [copilotSlot, setCopilotSlot] = useState(null);
   const schedulePager = useRef(null);
   usePreloadAll();
 
@@ -187,7 +193,11 @@ function Shell({ theme }) {
         schedulePager.current?.page(e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
-      if (KEY_TO_PAGE[e.key]) navigate(KEY_TO_PAGE[e.key]);
+      if (KEY_TO_PAGE[e.key]) {
+        // Copilot focuses its message box on arrival; this keeps the "7" from landing in it.
+        e.preventDefault();
+        navigate(KEY_TO_PAGE[e.key]);
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -209,6 +219,9 @@ function Shell({ theme }) {
       break;
     case "classes":
       content = <ClassesPage onNavigate={navigate} />;
+      break;
+    case "copilot":
+      content = <CopilotPage onSlot={setCopilotSlot} />;
       break;
     case "settings":
       content = <SettingsPage themeMode={theme.mode} onThemeMode={theme.setMode} />;
@@ -239,7 +252,7 @@ function Shell({ theme }) {
               onNew={() => openNew({ kind: page === "tasks" ? "task" : page === "todos" ? "todo" : "event" })}
               onOpenMenu={() => setMenuOpen(true)}
             />
-            <div className={`main-scroll ${page === "schedule" ? "is-fixed" : ""}`}>
+            <div className={`main-scroll ${FIXED_PAGES.has(page) ? "is-fixed" : ""}`}>
               <UpdateBanner />
               {/* No exit animation: the new page is usable the instant you pick it.
                   Suspense sits outside so a page that is still loading fades in once it's here. */}
@@ -260,7 +273,7 @@ function Shell({ theme }) {
       </div>
 
       <Suspense fallback={null}>
-        <ChatBot />
+        <ChatBot onPage={page === "copilot"} slot={copilotSlot} />
       </Suspense>
 
       <EditorModal request={editor} onClose={() => setEditor(null)} />

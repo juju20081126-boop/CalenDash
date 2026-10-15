@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LuSparkles, LuX, LuArrowUp, LuSettings2, LuTrash2, LuMessageCircle,
@@ -105,9 +106,20 @@ function proposalHistory(text, proposals) {
 
 const MESSAGE_IN = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } };
 
-export default function ChatBot() {
+/**
+ * Copilot. Floats as a bubble on most pages; on the Copilot page (`onPage`) it draws
+ * the same panel into that page's `slot` instead, so both share one conversation.
+ */
+export default function ChatBot({ onPage = false, slot = null }) {
   const store = useData();
   const [open, setOpen] = useState(false);
+  const [wasOnPage, setWasOnPage] = useState(onPage);
+  if (onPage !== wasOnPage) {
+    setWasOnPage(onPage);
+    // Arriving on the page closes the bubble, so it doesn't pop back open on the next page.
+    if (onPage) setOpen(false);
+  }
+  const shown = open || (onPage && !!slot);
   const [messages, setMessages] = useState([
     { role: "assistant", text: isSourceReady(getSource()) ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Choose an AI source in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
   ]);
@@ -120,20 +132,21 @@ export default function ChatBot() {
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (open && inputRef.current) inputRef.current.focus();
-  }, [open]);
+    if (shown && inputRef.current) inputRef.current.focus();
+  }, [shown, slot]);
 
   // With an agent chosen, start it while the user is still typing (also right after choosing a new one).
   useEffect(() => {
-    if (open) warmAgent(source);
-  }, [open, source]);
+    if (shown) warmAgent(source);
+  }, [shown, source]);
 
+  // Also when the panel appears somewhere new, so it opens on the latest message.
   useEffect(() => {
     if (listRef.current) {
       const el = listRef.current;
       requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
     }
-  }, [messages, typing]);
+  }, [messages, typing, shown, slot]);
 
   const msgId = useRef(1);
   const addMessage = (msg) => {
@@ -217,6 +230,110 @@ export default function ChatBot() {
 
   const status = sourceLabel(source);
 
+  const panel = (
+    <>
+      <div className="chat-head">
+        <div className="chat-head-avatar" aria-hidden="true"><LuSparkles /></div>
+        <div className="chat-head-info">
+          <div className="chat-head-name">Copilot</div>
+          <div className="chat-head-status">
+            <span className={`chat-status-dot ${aiMode ? "is-on" : ""}`} aria-hidden="true" />
+            <span>{status}</span>
+          </div>
+        </div>
+        <div className="chat-head-actions">
+          <IconButton label="Clear chat" className="icon-btn-sm" onClick={clearChat}><LuTrash2 /></IconButton>
+          <IconButton
+            label="Copilot settings"
+            className="icon-btn-sm"
+            aria-expanded={showKeyInput}
+            onClick={() => setShowKeyInput((o) => !o)}
+          >
+            <LuSettings2 />
+          </IconButton>
+        </div>
+      </div>
+
+      <Reveal show={showKeyInput} className="chat-settings">
+        <AiSourceSettings key={String(showKeyInput)} source={source} onSaved={onSourceSaved} onRemoved={onSourceRemoved} />
+      </Reveal>
+
+      <div className="chat-body" ref={listRef}>
+        {messages.map((m) => {
+          const meta = TYPE_META[m.type] || TYPE_META.unknown;
+          return (
+            <motion.div
+              key={m.id}
+              {...MESSAGE_IN}
+              transition={SPRING_SNAPPY}
+              className={`chat-row ${m.role === "user" ? "chat-row-user" : "chat-row-bot"}`}
+            >
+              <div className={`chat-bubble chat-bubble-${m.role}`}>
+                {m.role === "assistant" && meta.label && (
+                  <div className="chat-bubble-type">{meta.icon} {meta.label}</div>
+                )}
+                <div className="chat-bubble-text">{renderBubbleText(m.text)}</div>
+                {m.type === "proposal" && (
+                  <ProposalCard
+                    message={m}
+                    onConfirm={() => confirmProposal(m)}
+                    onCancel={() => cancelProposal(m)}
+                  />
+                )}
+              </div>
+              <div className="chat-bubble-time">{formatTime(m.time)}</div>
+            </motion.div>
+          );
+        })}
+        {typing && (
+          <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-row chat-row-bot">
+            <div className="chat-bubble chat-bubble-assistant chat-typing" aria-label="Copilot is typing">
+              <span /><span /><span />
+            </div>
+          </motion.div>
+        )}
+      </div>
+
+      <div className="chat-dock">
+        {messages.length === 1 && !typing && (
+          <div className="chat-chips" role="group" aria-label="Suggested questions">
+            {QUICK_CHIPS.map((chip) => (
+              <button key={chip} type="button" className="chip chat-chip" onClick={() => handleSend(chip)}>
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="chat-foot">
+          <input
+            ref={inputRef}
+            className="input chat-input"
+            placeholder="Ask about your tasks, events…"
+            aria-label="Message Copilot"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKey}
+          />
+          <motion.button
+            whileTap={{ scale: 0.88 }}
+            transition={SPRING_SNAPPY}
+            className="chat-send"
+            aria-label="Send"
+            onClick={() => handleSend()}
+            disabled={!input.trim()}
+          >
+            <LuArrowUp />
+          </motion.button>
+        </div>
+      </div>
+    </>
+  );
+
+  // The Copilot page fades itself in, so the panel just sits in its space.
+  if (onPage) {
+    return slot ? createPortal(<div className="chat-panel is-page" role="region" aria-label="Copilot">{panel}</div>, slot) : null;
+  }
+
   return (
     <>
       <motion.button
@@ -241,100 +358,7 @@ export default function ChatBot() {
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
             transition={SPRING_SHEET}
           >
-            <div className="chat-head">
-              <div className="chat-head-avatar" aria-hidden="true"><LuSparkles /></div>
-              <div className="chat-head-info">
-                <div className="chat-head-name">Copilot</div>
-                <div className="chat-head-status">
-                  <span className={`chat-status-dot ${aiMode ? "is-on" : ""}`} aria-hidden="true" />
-                  <span>{status}</span>
-                </div>
-              </div>
-              <div className="chat-head-actions">
-                <IconButton label="Clear chat" className="icon-btn-sm" onClick={clearChat}><LuTrash2 /></IconButton>
-                <IconButton
-                  label="Copilot settings"
-                  className="icon-btn-sm"
-                  aria-expanded={showKeyInput}
-                  onClick={() => setShowKeyInput((o) => !o)}
-                >
-                  <LuSettings2 />
-                </IconButton>
-              </div>
-            </div>
-
-            <Reveal show={showKeyInput} className="chat-settings">
-              <AiSourceSettings key={String(showKeyInput)} source={source} onSaved={onSourceSaved} onRemoved={onSourceRemoved} />
-            </Reveal>
-
-            <div className="chat-body" ref={listRef}>
-              {messages.map((m) => {
-                const meta = TYPE_META[m.type] || TYPE_META.unknown;
-                return (
-                  <motion.div
-                    key={m.id}
-                    {...MESSAGE_IN}
-                    transition={SPRING_SNAPPY}
-                    className={`chat-row ${m.role === "user" ? "chat-row-user" : "chat-row-bot"}`}
-                  >
-                    <div className={`chat-bubble chat-bubble-${m.role}`}>
-                      {m.role === "assistant" && meta.label && (
-                        <div className="chat-bubble-type">{meta.icon} {meta.label}</div>
-                      )}
-                      <div className="chat-bubble-text">{renderBubbleText(m.text)}</div>
-                      {m.type === "proposal" && (
-                        <ProposalCard
-                          message={m}
-                          onConfirm={() => confirmProposal(m)}
-                          onCancel={() => cancelProposal(m)}
-                        />
-                      )}
-                    </div>
-                    <div className="chat-bubble-time">{formatTime(m.time)}</div>
-                  </motion.div>
-                );
-              })}
-              {typing && (
-                <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-row chat-row-bot">
-                  <div className="chat-bubble chat-bubble-assistant chat-typing" aria-label="Copilot is typing">
-                    <span /><span /><span />
-                  </div>
-                </motion.div>
-              )}
-            </div>
-
-            <div className="chat-dock">
-              {messages.length === 1 && !typing && (
-                <div className="chat-chips" role="group" aria-label="Suggested questions">
-                  {QUICK_CHIPS.map((chip) => (
-                    <button key={chip} type="button" className="chip chat-chip" onClick={() => handleSend(chip)}>
-                      {chip}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="chat-foot">
-                <input
-                  ref={inputRef}
-                  className="input chat-input"
-                  placeholder="Ask about your tasks, events…"
-                  aria-label="Message Copilot"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKey}
-                />
-                <motion.button
-                  whileTap={{ scale: 0.88 }}
-                  transition={SPRING_SNAPPY}
-                  className="chat-send"
-                  aria-label="Send"
-                  onClick={() => handleSend()}
-                  disabled={!input.trim()}
-                >
-                  <LuArrowUp />
-                </motion.button>
-              </div>
-            </div>
+            {panel}
           </motion.div>
         )}
       </AnimatePresence>
