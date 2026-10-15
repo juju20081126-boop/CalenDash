@@ -14,7 +14,7 @@ and needs no account.
 - **Calendar subscriptions**: paste any calendar's private iCal link (Google, Outlook, Apple, ManageBac…) to see its events, read-only. Refreshes every 30 minutes.
 - **Tasks** grouped by Overdue / Today / This week / Later, with classes and colors
 - **To-dos**, **Notes**, **Classes** and a **Focus timer**
-- **AI assistant (Copilot)**: ask what's due, or say "add a task: physics lab report due Friday". Nothing changes until you confirm (see below)
+- **AI assistant (Copilot)**: ask what's due, or say "add a task: physics lab report due Friday". Works with any AI API key, a local Ollama model, or an AI agent you already have installed (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode). Nothing changes until you confirm (see below)
 - Light, dark or follow-your-system theme; works on phones and tablets too
 - Keyboard shortcuts: press <kbd>?</kbd> inside the app
 
@@ -128,7 +128,7 @@ address to show which account is connected).
 
 ## AI assistant
 
-The chat bubble in the bottom-right corner opens **Copilot**. With an API key it can:
+The chat bubble in the bottom-right corner opens **Copilot**. Once you choose an AI source it can:
 
 - answer questions about your tasks, events, to-dos and classes ("what's due this week?")
 - **add, edit, complete and delete** tasks, events and to-dos ("move my study group to 4 PM",
@@ -139,30 +139,43 @@ lists exactly what will change, for example *Add task "Physics lab report", due 
 11:59 PM*, with **Confirm** and **Cancel** buttons. Nothing is saved until you click Confirm, and
 Cancel leaves everything as it was. Deletes get a red warning icon.
 
-### Adding a key
+### Choosing an AI source
 
-1. Click the chat bubble, then the ⚙ gear in the chat's header.
-2. Paste one of these:
-   - an **OpenAI API key** (`sk-…`) from [platform.openai.com/api-keys](https://platform.openai.com/api-keys), or
-   - a **GitHub fine-grained token** (`github_pat_…`) from
-     [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) with the
-     **Models: read** permission (GitHub Models).
-3. Optionally type a **model** name. Leave it empty for the default (`gpt-4o-mini` on OpenAI,
-   `gpt-4o` on GitHub Models).
-4. Click **Save Key**. The header shows which service and model are in use.
+Click the chat bubble, then the ⚙ gear in the chat's header, and pick one:
 
-Without a key, Copilot only answers a few fixed questions and can't change anything.
+- **API key**: paste a key from any AI provider. CalenDash recognizes OpenAI (`sk-…`),
+  Claude (`sk-ant-…`), Gemini (`AIza…`), OpenRouter (`sk-or-…`), Groq (`gsk_…`) and xAI
+  (`xai-…`) keys and picks the provider for you; you can change it in the **Provider** menu.
+  For any other service (Mistral, DeepSeek, LM Studio…), choose **Custom** and enter its
+  OpenAI-compatible address and a model name. Leave **Model** empty to use the provider's
+  default (for example `gpt-6-luna` on OpenAI or `claude-haiku-5-5` on Claude).
+- **Local AI**: if [Ollama](https://ollama.com) is running on your computer, pick one of your
+  installed models that supports tools. Free and private, with no key, but it needs a fairly
+  fast computer.
+- **Agent CLI**: if you have Claude Code, Codex, Gemini CLI, Antigravity or OpenCode installed,
+  pick it, then pick a model (the list comes from the agent itself where it can say). It uses
+  that program's own sign-in, so no key is needed. CalenDash runs it in its read-only mode in
+  an empty temporary folder: Claude Code runs with all its tools turned off; the others can
+  still read files on your computer but can't change them. Each message starts the program,
+  so answers take a little longer.
 
-### Where the key is saved
+Click **Save**. The header shows which AI and model are in use. **Turn off** goes back to local
+mode, where Copilot only answers a few fixed questions and can't change anything.
 
-The key and model name are saved in this browser's local storage on your computer
-(`calendash-openai-key` and `calendash-ai-model`). They are never written to a file or the
-CalenDash folder. **Remove** in the same settings panel deletes the key.
+GitHub Models was retired by GitHub on July 30, 2026, so GitHub tokens no longer work.
 
-When you send a message, your browser sends it, the recent chat, and a snapshot of your planner
-directly to OpenAI or GitHub Models. The snapshot has your name and school, classes, tasks,
-to-dos, events from a week ago to two months ahead, and the sender and subject of any imported
-emails. Nothing else is sent, and nothing goes through any other server.
+### Where things are saved and what is sent
+
+Your choice, key and model are saved in this browser's local storage on your computer
+(`calendash-ai-…` settings, and `calendash-openai-key` for the key). They are never written to
+a file or the CalenDash folder.
+
+When you send a message, CalenDash's local server on your computer passes it, the recent chat,
+and a snapshot of your planner to the AI you chose: the provider's servers for an API key,
+Ollama on your computer, or the agent program on your computer (which then talks to its own
+service under your account). The snapshot has your name and school, classes, tasks, to-dos,
+events from a week ago to two months ahead, and the sender and subject of any imported emails.
+Nothing else is sent, and nothing goes through any CalenDash server.
 
 ## Scripts
 
@@ -179,6 +192,8 @@ emails. Nothing else is sent, and nothing goes through any other server.
 ```
 server/icsProxy.js     local relay that downloads calendar feeds (dev + preview server)
 server/google.js       Google sign-in (OAuth + PKCE) and Calendar API calls; token stays on disk locally
+server/ai.js           Copilot's AI relay: API keys, a local Ollama, or an installed agent CLI
+server/ai/             providers and request formats, Ollama detection, agent finder and runner
 src/utils/googleSync.js  two-way sync: mapping and merging local <-> Google events
 src/utils/chatEngine.js  AI assistant: builds the request, turns tool calls into proposals
 src/utils/assistantTools.js  what the assistant may change: checks, confirm-card wording, store calls

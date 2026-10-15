@@ -14,7 +14,7 @@ const SUMMARY_POINTS = [
   },
   {
     title: "Optional AI Copilot:",
-    body: "Uses your own API key. No calendar changes are ever made without your explicit confirmation.",
+    body: "Uses your own AI (an API key, a local model, or an AI tool on your computer). No calendar changes are ever made without your explicit confirmation.",
   },
   {
     title: "License & Liability:",

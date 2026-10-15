@@ -10,7 +10,7 @@ By installing, launching, downloading, or using CalenDash, you agree to be bound
 
 ## 1. Description of the Application
 
-CalenDash is an open-source, local-first academic planner, calendar, and task manager. It runs locally on your computer and displays your schedules, to-dos, notes, and classes. It can also integrate with third-party calendar providers (Google Calendar, Apple iCloud Calendar, Microsoft Outlook) and optional AI service providers (such as OpenAI or GitHub Models).
+CalenDash is an open-source, local-first academic planner, calendar, and task manager. It runs locally on your computer and displays your schedules, to-dos, notes, and classes. It can also integrate with third-party calendar providers (Google Calendar, Apple iCloud Calendar, Microsoft Outlook) and optional AI sources: AI service providers (such as OpenAI, Anthropic or Google), a local AI model, or an AI agent program installed on your computer.
 
 ---
 
@@ -36,11 +36,13 @@ CalenDash is an open-source, local-first academic planner, calendar, and task ma
 - Use of Google Calendar integration is subject to [Google's Terms of Service](https://policies.google.com/terms) and [Google's Privacy Policy](https://policies.google.com/privacy).
 
 ### 3.3. AI Assistant (Copilot)
-- The AI Copilot is entirely optional and disabled until you provide an API key.
-- **Your API Key:** If you configure an OpenAI API key or GitHub Models token, your key is stored locally in your browser's `localStorage`.
-- **Data Transmission:** When you send a prompt to the AI Copilot, your prompt along with a snapshot of your relevant planner context (upcoming events, active tasks, to-dos, class schedule) is transmitted directly from your device to the designated AI provider (OpenAI or GitHub/Microsoft). No CalenDash intermediary server is involved.
+- The AI Copilot is entirely optional and stays off until you choose an AI source.
+- **AI Sources:** You can use your own API key from an AI provider (such as OpenAI, Anthropic, Google, OpenRouter, Groq, xAI, or any OpenAI-compatible service), a local AI model running on your computer (Ollama), or an AI agent program already installed on your computer (Claude Code, Codex, Gemini CLI, Antigravity or OpenCode).
+- **Your API Key:** If you use an API key, it is stored locally in `localStorage` on your device. It goes only to CalenDash's local server on your computer and, from there, to the provider you chose. It is never written to a file or logged.
+- **Data Transmission:** When you send a prompt to the AI Copilot, your prompt along with a snapshot of your relevant planner context (upcoming events, active tasks, to-dos, class schedule) is passed by CalenDash's local server on your computer to the AI source you chose: the provider's servers for an API key, or the program on your computer for a local model or an agent program (which may contact its own service under your own account and terms). No CalenDash-operated server is involved.
+- **Agent Programs:** When you use an agent program, CalenDash runs it in that program's read-only mode, in an empty temporary folder that is deleted afterwards. Some agent programs can still read files on your computer in that mode, but they are not allowed to change them.
 - **Human-in-the-Loop Confirmation:** Copilot will **never** modify, create, complete, or delete your events, tasks, or to-dos without your explicit confirmation. You must review and click "Confirm" on any proposed changes.
-- Use of AI features is governed by the respective terms of the AI provider you select (e.g., [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/)).
+- Use of AI features is governed by the respective terms of the AI provider or program you select (e.g., [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/)).
 
 ---
 

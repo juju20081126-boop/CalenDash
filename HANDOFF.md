@@ -3,11 +3,12 @@
 **Date:** October 15, 2026  
 **Version:** 2.0.0  
 **Branch:** `desktop-app` (not pushed, not merged into `master`)  
-**Status:** The desktop app is built and works locally on Windows. All 55 tests and lint pass. **Not verified yet:**
+**Status:** The desktop app is built and works locally on Windows. All 114 tests and lint pass. **Not verified yet:**
 - a real Google sign-in in the desktop app (only a fake Google server has been tested);
 - the GitHub Actions CI and release workflows (nothing has been pushed);
 - the live download page (the repo is private and Pages is off);
-- the Mac build.
+- the Mac build;
+- Copilot's agent CLIs with real runs (the read-only lockdown proof and one real message per agent use Justin's quota, so they wait for his OK), and Ollama with a real install (not installed here).
 
 **License:** MIT  
 
@@ -26,7 +27,7 @@
 * **Universal Calendar Sync:**
   * **Google Calendar:** two-way sync over a local OAuth 2.0 PKCE flow. In the desktop app, sign-in opens in the system browser and the app checks for completion.
   * **Apple iCloud & Microsoft Outlook:** read-only iCal (`.ics` / `webcal://`) subscriptions, refreshed every 30 minutes.
-* **AI Copilot with Human Confirmation:** works with the user's own OpenAI or GitHub Models key, and every change needs an explicit confirm.
+* **AI Copilot with Human Confirmation:** works with any AI API key, a local Ollama model, or an installed agent CLI (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode), and every change needs an explicit confirm.
 
 ---
 
@@ -44,6 +45,23 @@ Built by the Antigravity agent from [`docs/desktop-app-goal.md`](docs/desktop-ap
 | M6 Ship prep | `89076e6` | Version 2.0.0, `docs/mac-test-checklist.md`, git history secret scan. |
 
 ---
+
+### Copilot AI sources (same branch)
+
+Built from [`docs/superpowers/specs/2026-10-15-ai-sources-design.md`](docs/superpowers/specs/2026-10-15-ai-sources-design.md) and [its plan](docs/superpowers/plans/2026-10-15-ai-sources.md). New: `server/ai.js` (relay at `/api/ai`), `server/ai/` (providers, formats, Ollama, agent finder, agent runner), `src/utils/aiSource.js`, `src/components/AiSourceSettings.jsx`.
+
+| # | Spec item | Status | Evidence / what's missing |
+|---|---|:---:|---|
+| 1 | Tests and lint pass | ✅ | 114/114, lint clean. |
+| 2 | Saved OpenAI keys keep working; GitHub tokens get a clear message | ✅ | Unit tests (`tests/aiSource.test.mjs`, `tests/aiRelay.test.mjs`); the retirement message checked live through Vite and the desktop server. |
+| 3 | Key prefix picks the provider | ✅ | `tests/aiFormats.test.mjs`; also checked in the settings panel. |
+| 4 | All three adapters give identical proposals | ✅ | `tests/aiFormats.test.mjs`; a fake provider produced a real confirm card in the browser. |
+| 5 | Ollama detection and chat | ⚠️ | Works against a fake Ollama (tests and UI). Real Ollama not verified: not installed here. |
+| 6 | Agents detected, model menus filled | ✅ | All five found on this PC with versions; models: Claude 4, Codex 3 (its own cache), Gemini 1, Antigravity 10 and OpenCode 172 (both live). |
+| 7 | Lockdown proof per agent | ⚠️ | The read-only flags are pinned by a test; the real proof (tell each agent to create a file and fetch a page) waits for Justin's OK because it uses his quota. |
+| 8 | One real message per agent gives a confirm card | ⚠️ | Waits for Justin's OK (quota). The runner is tested with a fake agent (stdin prompt, no shell, time limit, temp folder removed). |
+| 9 | Works in the desktop app | ✅ | The desktop server answers `/api/ai/detect`, `/models` and `/chat` with the real handler and serves the same page. No Electron window screenshots. |
+| 10 | Terms, summary, README, HANDOFF updated | ✅ | Commit "Describe the new Copilot AI sources in the Terms and docs". |
 
 ## 3. Status Against the Spec's "Done When" List
 
@@ -89,7 +107,7 @@ Screenshots from the build are in the Antigravity agent's local session folder, 
 | **Desktop** | Electron 44.5.1, electron-builder 26.17.0 (both pinned) |
 | **CI / Release** | GitHub Actions (`ci.yml`, `release.yml`, `pages.yml`), GitHub Releases, GitHub Pages |
 | **Date & Calendar** | `date-fns 4.x`, `ical.js 2.x` |
-| **Local Proxies** | `server/icsProxy.js` (CORS bypass for calendar feeds), `server/google.js` (OAuth & Calendar API relay) |
+| **Local Proxies** | `server/icsProxy.js` (CORS bypass for calendar feeds), `server/google.js` (OAuth & Calendar API relay), `server/ai.js` (Copilot's AI relay: API keys, Ollama, agent CLIs) |
 | **Data Storage** | `localStorage` (runtime state), `.calendash/` or the desktop app-data folder (OAuth token), `src/data/*.json` (seed data, compiled in at build time) |
 
 ---
@@ -116,10 +134,12 @@ AI powered Calander/
 │   └── setup-data.mjs        # Seeds default JSON files from *.example.json
 ├── server/
 │   ├── icsProxy.js           # Local relay for iCal feeds
-│   └── google.js             # Local Google OAuth & API proxy
+│   ├── google.js             # Local Google OAuth & API proxy
+│   ├── ai.js                 # Copilot's AI relay (/api/ai)
+│   └── ai/                   # Providers, request formats, Ollama, agent finder and runner
 ├── site/index.html           # Download page (GitHub Pages)
 ├── src/
-│   ├── components/           # React UI components (Schedule, Tasks, ChatBot, Settings, TermsStep, UpdateBanner...)
+│   ├── components/           # React UI components (Schedule, Tasks, ChatBot, AiSourceSettings, Settings, TermsStep, UpdateBanner...)
 │   ├── store/                # React state store (dataStore.jsx, useData.js)
 │   ├── styles/               # CSS stylesheets and design tokens
 │   └── utils/                # Calendar logic, sync engines, AI chat engine, ICS parsers, version.js
@@ -153,7 +173,7 @@ AI powered Calander/
 * **CLI:** `npm run setup` (guided installer) or `npm run dev` (Vite dev server with hot reload on port 5173).
 
 ### Running Verification Tests
-Run the full test suite (55 tests, all passing):
+Run the full test suite (114 tests, all passing):
 ```bash
 npm test
 npm run lint
@@ -182,10 +202,13 @@ npm run preview
 * Users provide their private iCal/webcal URL via **Settings → Connected calendars**.
 * The local server downloads feeds on launch and every 30 minutes after that.
 
-### 3. AI Copilot (OpenAI / GitHub Models)
-* Configured by the user inside the app (chat bubble → ⚙ Settings).
-* Requires the user's own API key (`sk-...` for OpenAI or a GitHub fine-grained token for GitHub Models).
-* Keys are kept in `localStorage` only.
+### 3. AI Copilot (any API key, Ollama, or an agent CLI)
+* Configured by the user inside the app (chat bubble → ⚙ Settings → API key / Local AI / Agent CLI).
+* **API key:** OpenAI, Claude, Gemini, OpenRouter, Groq and xAI are recognized by key prefix; anything OpenAI-compatible works through Custom. OpenAI and xAI use the Responses API, Claude its Messages API, the rest Chat Completions.
+* **Ollama:** found at `127.0.0.1:11434`; only models that report the "tools" capability are offered.
+* **Agent CLIs:** Claude Code, Codex, Gemini CLI, Antigravity and OpenCode, found without a shell (npm `.cmd` launchers are run as `node <script>`; on macOS the login shell's PATH is read). Each message runs the agent once in its read-only mode, in a temp folder deleted afterwards, with the prompt on stdin and a 2-minute limit. Agents answer in JSON, and their actions become confirm cards.
+* GitHub Models was retired by GitHub on July 30, 2026; saved GitHub tokens show that message.
+* Every request goes through the local server at `/api/ai` (localhost only, `X-CalenDash` header required). Keys stay in `localStorage` and are never logged or written to disk.
 * AI proposals always require explicit user confirmation before changing events or tasks.
 
 ---
