@@ -102,7 +102,7 @@ let cachedShellPath = null;
 /** The PATH a terminal would have. Read once; "" when the shell can't tell us. */
 export function getLoginShellPath({ shell = process.env.SHELL || "/bin/sh", timeoutMs = 3000, cache = true } = {}) {
   if (cache && cachedShellPath !== null) return cachedShellPath;
-  let value = "";
+  let value;
   try {
     value = execFileSync(shell, ["-ilc", 'printf %s "$PATH"'], { encoding: "utf8", timeout: timeoutMs, stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
