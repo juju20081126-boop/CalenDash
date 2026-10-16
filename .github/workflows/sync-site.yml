@@ -32,10 +32,12 @@ jobs:
             echo "::error::The RELEASES_TOKEN secret is missing. It needs Contents read and write on $RELEASES_REPO."
             exit 1
           fi
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" public
-          cp site/index.html public/index.html
-          cp TERMS_OF_SERVICE.md public/TERMS_OF_SERVICE.md
-          cd public
+          # Not "public": that's Vite's static folder in this repo.
+          DEST="$RUNNER_TEMP/calendash-releases"
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" "$DEST"
+          cp site/index.html "$DEST/index.html"
+          cp TERMS_OF_SERVICE.md "$DEST/TERMS_OF_SERVICE.md"
+          cd "$DEST"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html TERMS_OF_SERVICE.md
