@@ -98,7 +98,7 @@ function cleanEvent(body) {
   return out;
 }
 
-export function googleSync(options = {}) {
+export function createGoogleHandler(options = {}) {
   const root = options.root || process.cwd();
   const urls = {
     authUrl: options.authUrl || DEFAULTS.authUrl,
@@ -118,6 +118,31 @@ export function googleSync(options = {}) {
         const c = json.installed || json.web || json;
         if (c.client_id && c.client_secret) return { id: c.client_id, secret: c.client_secret };
       } catch { /* malformed file: treat as not configured */ }
+    }
+    if (options.builtinCredentials) {
+      const b = options.builtinCredentials;
+      const id = b.id || b.client_id;
+      const secret = b.secret || b.client_secret;
+      if (id && secret) return { id, secret };
+    }
+    if (options.builtinClientId && options.builtinClientSecret) {
+      return { id: options.builtinClientId, secret: options.builtinClientSecret };
+    }
+    const builtinCandidates = [
+      options.builtinFile,
+      path.join(options.appRoot || root, "electron", "google-client.json"),
+      path.join(process.cwd(), "electron", "google-client.json"),
+    ].filter(Boolean);
+    for (const bf of builtinCandidates) {
+      if (existsSync(bf)) {
+        try {
+          const json = JSON.parse(readFileSync(bf, "utf8"));
+          const c = json.installed || json.web || json;
+          const id = c.client_id || c.id;
+          const secret = c.client_secret || c.secret;
+          if (id && secret) return { id, secret };
+        } catch { /* malformed file */ }
+      }
     }
     return null;
   }
@@ -298,7 +323,7 @@ export function googleSync(options = {}) {
 
   async function callback(url, res) {
     const done = (ok, title, message) => page(res, title, message,
-      `<script>try{window.opener&&window.opener.postMessage({type:"calendash-google",ok:${ok}},location.origin)}catch(e){}${ok ? "setTimeout(function(){window.close()},900)" : ""}</script>`);
+      `<script>try{if(window.opener){window.opener.postMessage({type:"calendash-google",ok:${ok}},location.origin);${ok ? "setTimeout(function(){window.close()},900)" : ""}}else if(${ok}){var p=document.querySelector("p");if(p)p.textContent="Signed in! You can close this tab and go back to CalenDash.";}}catch(e){}</script>`);
 
     if (url.searchParams.get("error")) {
       return done(false, "Google Calendar not connected", "Sign-in was cancelled. You can close this window and try again from CalenDash.");
@@ -339,13 +364,18 @@ export function googleSync(options = {}) {
       email,
       connected_at: new Date().toISOString(),
     });
-    return done(true, "Google Calendar connected", "You can close this window. CalenDash is syncing now.");
+    return done(true, "Google Calendar connected", "Signed in! You can close this tab and go back to CalenDash.");
   }
 
+  return (req, res) => {
+    route(req, res).catch((err) => send(res, err.status || 500, { error: err.status ? err.message : "Unexpected error talking to Google." }));
+  };
+}
+
+export function googleSync(options = {}) {
+  const handler = createGoogleHandler(options);
   const mount = (server) => {
-    server.middlewares.use("/api/google", (req, res) => {
-      route(req, res).catch((err) => send(res, err.status || 500, { error: err.status ? err.message : "Unexpected error talking to Google." }));
-    });
+    server.middlewares.use("/api/google", handler);
   };
   return { name: "calendash-google", configureServer: mount, configurePreviewServer: mount };
 }

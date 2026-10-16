@@ -324,11 +324,23 @@ export function Avatar({ name, size = 36 }) {
 
 export function Logo({ size = 40 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" className="logo">
-      <rect x="2" y="2" width="36" height="36" rx="12" fill="var(--ink)" />
-      <rect x="12" y="15" width="3.2" height="10" rx="1.6" fill="var(--card)" />
-      <rect x="18.4" y="12" width="3.2" height="16" rx="1.6" fill="var(--card)" />
-      <rect x="24.8" y="15" width="3.2" height="10" rx="1.6" fill="var(--card)" />
+    // Same calendar-page-and-dash as the app icon (public/favicon.svg); flips with the theme.
+    <svg width={size} height={size} viewBox="-5 -5 110 110" aria-hidden="true" className="logo">
+      <rect width="100" height="100" rx="28" fill="var(--ink)" />
+      <rect x="21" y="25" width="58" height="54" rx="10" fill="var(--card)" />
+      <path d="M31 25 H69 A10 10 0 0 1 79 35 V40 H21 V35 A10 10 0 0 1 31 25 Z" fill="var(--ink)" fillOpacity="0.2" />
+      <rect x="33" y="18" width="7" height="15" rx="3.5" fill="var(--card)" stroke="var(--ink)" strokeWidth="2.5" />
+      <rect x="60" y="18" width="7" height="15" rx="3.5" fill="var(--card)" stroke="var(--ink)" strokeWidth="2.5" />
+      <rect x="33" y="54" width="34" height="10" rx="5" fill="var(--ink)" />
     </svg>
+  );
+}
+
+export function ProgressBar({ value, label }) {
+  const v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+  return (
+    <div className="update-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
+      <span className="update-progress-fill" style={{ width: `${v}%` }} />
+    </div>
   );
 }

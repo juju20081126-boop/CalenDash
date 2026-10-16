@@ -3,7 +3,9 @@ import { AnimatePresence } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import { LuRefreshCw, LuTrash2, LuDownload, LuUpload, LuCalendarPlus, LuCircleCheck, LuCopy, LuUnplug } from "react-icons/lu";
 import { useData } from "../store/useData.js";
-import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton } from "./ui.jsx";
+import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton, ProgressBar } from "./ui.jsx";
+import { useUpdates } from "../hooks/useUpdates.js";
+import { statusView } from "../utils/updateView.js";
 import { Reveal, Unfold } from "./Reveal.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
 
@@ -61,13 +63,16 @@ const GOOGLE_SETUP = [
 
 function GoogleSection() {
   const {
-    google, connectGoogle, disconnectGoogle, syncGoogle, refreshGoogleStatus,
+    google, connectGoogle, disconnectGoogle, cancelGoogleConnect, syncGoogle, refreshGoogleStatus,
     copyExistingToGoogle, unlinkedCount, googleSync, calendars, removeCalendar,
   } = useData();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
   if (!google.checked) return null;
+
+  const isDesktop = typeof window !== "undefined" && !!window.calendashDesktop?.isDesktop;
+  const appDataDir = typeof window !== "undefined" ? window.calendashDesktop?.appDataDir : null;
 
   // Same Google calendar also added by its iCal link? Then every event shows twice.
   const duplicate = google.connected && google.email
@@ -88,27 +93,65 @@ function GoogleSection() {
     }
   };
 
+  const byokContent = (
+    <>
+      <p className="google-setup-lead">
+        {isDesktop
+          ? "You can use your own Google Cloud key instead of the built-in key:"
+          : "One-time setup (about 10 minutes). Google requires every app that signs people in to have its own key:"}
+      </p>
+      <ol className="guide-steps">
+        {GOOGLE_SETUP.slice(0, 4).map((step, i) => <li key={i}>{step}</li>)}
+        <li>
+          Rename the file to <code>google-oauth.json</code>, put it in {isDesktop ? (
+            <>
+              your CalenDash app data folder:
+              <pre style={{ margin: "6px 0", padding: "6px 10px", background: "var(--bg-muted)", borderRadius: 6, fontSize: 12, userSelect: "all", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
+                {appDataDir || "%APPDATA%\\CalenDash"}
+              </pre>
+            </>
+          ) : "the CalenDash folder"}, then press <b>Check again</b>.
+        </li>
+      </ol>
+      <div className="data-actions">
+        <Button variant="secondary" icon={<LuRefreshCw />} onClick={refreshGoogleStatus}>Check again</Button>
+      </div>
+    </>
+  );
+
   return (
     <Section
       title="Google Calendar"
       desc="Two-way sync with your main Google calendar. Its events show up here and can be edited; events you add or change in CalenDash go to Google within seconds. Changes made in Google arrive every couple of minutes."
     >
       <Reveal show={!google.configured} gap={16} innerClassName="google-setup">
-          <p className="google-setup-lead">One-time setup (about 10 minutes). Google requires every app that signs people in to have its own key:</p>
-          <ol className="guide-steps">
-            {GOOGLE_SETUP.map((step, i) => <li key={i}>{step}</li>)}
-          </ol>
-          <div className="data-actions">
-            <Button variant="secondary" icon={<LuRefreshCw />} onClick={refreshGoogleStatus}>Check again</Button>
-          </div>
+        {byokContent}
       </Reveal>
 
       <Reveal show={google.configured && !google.connected} gap={16} innerClassName="data-actions">
+        {google.waitingBrowser ? (
+          <div className="data-actions" style={{ alignItems: "center" }}>
+            <span style={{ fontSize: 14, color: "var(--text-dim)" }}>Finish signing in in your browser…</span>
+            <Button variant="secondary" onClick={cancelGoogleConnect}>Cancel</Button>
+          </div>
+        ) : (
           <Button variant="primary" icon={<LuCalendarPlus />} onClick={connect} disabled={busy} morph>
             {busy ? "Waiting for Google…" : "Connect Google Calendar"}
           </Button>
-          {google.error && <span className="form-error">{google.error}</span>}
+        )}
+        {google.error && <span className="form-error">{google.error}</span>}
       </Reveal>
+
+      {isDesktop && google.configured && (
+        <details className="settings-advanced" style={{ marginTop: 16 }}>
+          <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--text-dim)" }}>
+            Advanced: Use your own Google Cloud key
+          </summary>
+          <div style={{ marginTop: 12 }}>
+            {byokContent}
+          </div>
+        </details>
+      )}
 
       <Reveal show={google.connected} gap={16} innerClassName="settings-stack">
           <div className="cal-list">
@@ -156,6 +199,45 @@ function GoogleSection() {
       <Reveal show={!!note} gap={16}>
         <div className="form-note" role="status">{note}</div>
       </Reveal>
+    </Section>
+  );
+}
+
+const RELEASES_URL = "https://github.com/juju20081126-boop/CalenDash-releases/releases/latest";
+
+function AboutSection() {
+  const updates = useUpdates();
+  const desktop = typeof window !== "undefined" ? window.calendashDesktop : null;
+  const title = desktop?.version ? `CalenDash ${desktop.version}` : "CalenDash";
+
+  if (!updates.supported) {
+    const openReleases = () => (desktop?.openExternal ? desktop.openExternal(RELEASES_URL) : window.open(RELEASES_URL, "_blank", "noopener"));
+    return (
+      <Section title="About & updates" desc={title}>
+        <div className="data-actions">
+          <Button variant="secondary" icon={<LuDownload />} onClick={openReleases}>Download the latest version</Button>
+        </div>
+      </Section>
+    );
+  }
+
+  const status = updates.state?.status;
+  const view = statusView(updates.state);
+  const busy = status === "checking" || status === "downloading" || status === "ready" || status === "installing";
+  return (
+    <Section title="About & updates" desc={title}>
+      <div className="data-actions">
+        <Button variant="secondary" icon={<LuRefreshCw />} onClick={updates.check} disabled={busy}>Check for updates</Button>
+        {view.action && (
+          <Button variant="primary" onClick={view.action === "install" ? updates.install : updates.download}>{view.label}</Button>
+        )}
+      </div>
+      {view.text && (
+        <div className="update-status" role="status">
+          <span>{view.text}</span>
+          {view.progress != null && <ProgressBar value={view.progress} label="Update download" />}
+        </div>
+      )}
     </Section>
   );
 }
@@ -296,6 +378,8 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
           <div className="form-note" role="status">{restoreMsg}</div>
         </Reveal>
       </Section>
+
+      <AboutSection />
     </div>
   );
 }

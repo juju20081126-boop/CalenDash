@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  RELEASES_REPO: juju20081126-boop/CalenDash-releases
+
+jobs:
+  # One draft first: the Windows and Mac builds would otherwise each create their own.
+  # Releases go to the public CalenDash-releases repo so the code here can stay private.
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is missing. It needs Contents read and write on $RELEASES_REPO."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$RELEASES_REPO" > /dev/null 2>&1; then
+            echo "A release for $TAG already exists; the builds will upload into it."
+          else
+            gh release create "$TAG" --repo "$RELEASES_REPO" --draft --title "${TAG#v}" --notes ""
+          fi
+
+  release:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Setup built-in Google OAuth credentials
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          node -e "
+          const id = process.env.GOOGLE_CLIENT_ID;
+          const secret = process.env.GOOGLE_CLIENT_SECRET;
+          if (id && secret) {
+            const data = { installed: { client_id: id, client_secret: secret } };
+            require('fs').writeFileSync('electron/google-client.json', JSON.stringify(data, null, 2));
+            console.log('Built-in Google OAuth credentials written to electron/google-client.json');
+          } else {
+            console.warn('::warning::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET secret is missing. Built-in Google sign-in will not be bundled.');
+          }
+          "
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Package and upload to draft release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: npx electron-builder --publish always

@@ -1,0 +1,101 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+
+const { getSource, saveSource, clearSource, isSourceReady, sourceLabel, toRequestSource, fromRelayToolCalls, chatTimeoutMs } = await import("../src/utils/aiSource.js");
+
+beforeEach(() => store.clear());
+
+test("a key saved by an older version is used as an API-key source", () => {
+  store.set("calendash-openai-key", "sk-proj-1");
+  const s = getSource();
+  assert.equal(s.kind, "key");
+  assert.equal(s.provider, "openai");
+  assert.equal(s.apiKey, "sk-proj-1");
+  assert.equal(isSourceReady(s), true);
+});
+
+test("with nothing saved, Copilot's AI is off", () => {
+  const s = getSource();
+  assert.equal(s.kind, "");
+  assert.equal(isSourceReady(s), false);
+  assert.equal(sourceLabel(s), "AI off · choose an AI source in settings");
+});
+
+test("a provider picked from the menu wins over the guess from the key", () => {
+  saveSource({ kind: "key", apiKey: "sk-deepseek", provider: "custom", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" });
+  assert.equal(getSource().provider, "custom");
+});
+
+test("a saved GitHub token always reports as retired", () => {
+  saveSource({ kind: "key", apiKey: "ghp_abc", provider: "openai" });
+  const s = getSource();
+  assert.equal(s.provider, "github-retired");
+  assert.equal(isSourceReady(s), false);
+  assert.match(sourceLabel(s), /retired/);
+});
+
+test("saveSource trims values, and an empty value removes the setting", () => {
+  saveSource({ kind: "agent", agent: "codex", agentModel: " gpt-6-luna " });
+  assert.equal(getSource().agentModel, "gpt-6-luna");
+  assert.equal(store.get("calendash-ai-agent-model"), "gpt-6-luna");
+  saveSource({ agentModel: "" });
+  assert.equal(store.has("calendash-ai-agent-model"), false);
+  assert.equal(getSource().agent, "codex");
+});
+
+test("clearSource removes every Copilot AI setting", () => {
+  saveSource({ kind: "key", apiKey: "sk-1", provider: "openai", baseUrl: "x", model: "m", ollamaModel: "o", agent: "claude", agentModel: "opus" });
+  clearSource();
+  assert.equal(store.size, 0);
+});
+
+test("isSourceReady checks what each kind of source needs", () => {
+  const ready = (s) => isSourceReady({ apiKey: "", provider: "", baseUrl: "", model: "", ollamaModel: "", agent: "", agentModel: "", ...s });
+  assert.equal(ready({ kind: "key", apiKey: "sk-1", provider: "openai" }), true);
+  assert.equal(ready({ kind: "key", apiKey: "", provider: "openai" }), false);
+  assert.equal(ready({ kind: "key", apiKey: "abc", provider: "custom", model: "m" }), false);
+  assert.equal(ready({ kind: "key", apiKey: "abc", provider: "custom", baseUrl: "https://x.test/v1" }), false);
+  assert.equal(ready({ kind: "key", apiKey: "abc", provider: "custom", baseUrl: "https://x.test/v1", model: "m" }), true);
+  assert.equal(ready({ kind: "ollama" }), false);
+  assert.equal(ready({ kind: "ollama", ollamaModel: "qwen3" }), true);
+  assert.equal(ready({ kind: "agent" }), false);
+  assert.equal(ready({ kind: "agent", agent: "claude" }), true);
+});
+
+test("sourceLabel names the source and model in use", () => {
+  const label = (s) => sourceLabel({ apiKey: "k", provider: "", baseUrl: "", model: "", ollamaModel: "", agent: "", agentModel: "", ...s });
+  assert.equal(label({ kind: "key", provider: "openai" }), "OpenAI · gpt-6-luna");
+  assert.equal(label({ kind: "key", provider: "claude", model: "claude-sonnet-5-5" }), "Claude · claude-sonnet-5-5");
+  assert.equal(label({ kind: "key", provider: "custom", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small" }), "api.mistral.ai · mistral-small");
+  assert.equal(label({ kind: "ollama", ollamaModel: "qwen3" }), "Ollama · qwen3");
+  assert.equal(label({ kind: "agent", agent: "codex" }), "Codex (terminal) · default");
+  assert.equal(label({ kind: "agent", agent: "agy", agentModel: "gemini-3.8-flash-low" }), "Antigravity (terminal) · gemini-3.8-flash-low");
+});
+
+test("toRequestSource sends only what the server needs, and never a key to an agent or Ollama", () => {
+  const base = { apiKey: "sk-secret", provider: "openai", baseUrl: "", model: "m1", ollamaModel: "qwen3", agent: "claude", agentModel: "opus" };
+  assert.deepEqual(toRequestSource({ ...base, kind: "key" }), { kind: "key", provider: "openai", apiKey: "sk-secret", baseUrl: "", model: "m1" });
+  assert.deepEqual(toRequestSource({ ...base, kind: "ollama" }), { kind: "ollama", model: "qwen3" });
+  assert.deepEqual(toRequestSource({ ...base, kind: "agent" }), { kind: "agent", agent: "claude", model: "opus" });
+});
+
+test("fromRelayToolCalls turns the relay's tool calls into the shape toProposals reads", () => {
+  assert.deepEqual(
+    fromRelayToolCalls([{ id: "c1", name: "add_task", arguments: '{"title":"Lab"}' }]),
+    [{ id: "c1", function: { name: "add_task", arguments: '{"title":"Lab"}' } }],
+  );
+  assert.deepEqual(fromRelayToolCalls(undefined), []);
+});
+
+test("agents get longer to answer than API keys and Ollama", () => {
+  assert.equal(chatTimeoutMs({ kind: "agent" }), 190000);
+  assert.equal(chatTimeoutMs({ kind: "key" }), 70000);
+  assert.equal(chatTimeoutMs({ kind: "ollama" }), 70000);
+});

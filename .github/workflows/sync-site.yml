@@ -1,0 +1,47 @@
+name: Sync public site
+
+# The code stays private, so the download page and Terms are served from the
+# public CalenDash-releases repo (GitHub Pages, main branch). This copies them over.
+on:
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - "site/**"
+      - "TERMS_OF_SERVICE.md"
+      - ".github/workflows/sync-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Copy the download page and Terms into CalenDash-releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: juju20081126-boop/CalenDash-releases
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is missing. It needs Contents read and write on $RELEASES_REPO."
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" public
+          cp site/index.html public/index.html
+          cp TERMS_OF_SERVICE.md public/TERMS_OF_SERVICE.md
+          cd public
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html TERMS_OF_SERVICE.md
+          if git diff --cached --quiet; then
+            echo "The public site is already up to date."
+            exit 0
+          fi
+          git commit -m "Sync the download page and Terms from CalenDash"
+          git push

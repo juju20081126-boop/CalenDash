@@ -586,8 +586,57 @@ export function DataProvider({ children }) {
   }, [update]);
   useEffect(() => { syncGoogleRef.current = syncGoogle; }, [syncGoogle]);
 
-  /** Opens Google sign-in in a popup; resolves true once connected. */
+  const cancelGoogleConnectRef = useRef(null);
+  const cancelGoogleConnect = useCallback(() => {
+    cancelGoogleConnectRef.current?.();
+  }, []);
+
+  /** Opens Google sign-in; uses system browser in desktop app, popup in web browser. */
   const connectGoogle = useCallback(async () => {
+    const isDesktop = typeof window !== "undefined" && !!window.calendashDesktop?.isDesktop;
+
+    if (isDesktop) {
+      const { url } = await gapi("/auth/start");
+      await window.calendashDesktop.openExternal(url);
+      setGoogle((g) => ({ ...g, waitingBrowser: true, error: null }));
+
+      return new Promise((resolve) => {
+        let done = false;
+        let pollTimer = null;
+        let timeoutTimer = null;
+
+        const cleanup = () => {
+          if (done) return;
+          done = true;
+          cancelGoogleConnectRef.current = null;
+          if (pollTimer) clearInterval(pollTimer);
+          if (timeoutTimer) clearTimeout(timeoutTimer);
+          setGoogle((g) => ({ ...g, waitingBrowser: false }));
+        };
+
+        cancelGoogleConnectRef.current = () => {
+          cleanup();
+          resolve(false);
+        };
+
+        timeoutTimer = setTimeout(() => {
+          cleanup();
+          setGoogle((g) => ({ ...g, error: "Sign-in timed out. Please try again." }));
+          resolve(false);
+        }, 3 * 60 * 1000);
+
+        pollTimer = setInterval(async () => {
+          const status = await refreshGoogleStatus();
+          if (status?.connected) {
+            cleanup();
+            googleRef.current = { ...googleRef.current, ...status };
+            syncGoogleRef.current?.();
+            resolve(true);
+          }
+        }, 2000);
+      });
+    }
+
     const { url } = await gapi("/auth/start");
     const popup = window.open(url, "calendash-google", "width=520,height=700");
     if (!popup) {
@@ -731,7 +780,7 @@ export function DataProvider({ children }) {
     createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
     connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
     exportData, importData, eraseAll, importedSummary, removeImported,
-    google, connectGoogle, disconnectGoogle, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus,
+    google, connectGoogle, disconnectGoogle, cancelGoogleConnect, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus,
   }), [data, tasks, noteHelpers, syncCache, syncing, focusMode,
       updateProfile, completeOnboarding, setPref,
       addTask, updateTask, deleteTask, toggleTaskDone,
@@ -742,7 +791,7 @@ export function DataProvider({ children }) {
       createNote, updateNoteContent, deleteNoteToTrash, hardDeleteNote, restoreNote, togglePinNote,
       connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
       exportData, importData, eraseAll, importedSummary, removeImported,
-      google, connectGoogle, disconnectGoogle, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus]);
+      google, connectGoogle, disconnectGoogle, cancelGoogleConnect, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

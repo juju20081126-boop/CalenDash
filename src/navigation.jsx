@@ -1,5 +1,5 @@
 import {
-  LuHouse, LuClock, LuClipboardList, LuSquareCheckBig, LuNotebookPen, LuBookOpen, LuSettings,
+  LuHouse, LuClock, LuClipboardList, LuSquareCheckBig, LuNotebookPen, LuBookOpen, LuSparkles, LuSettings,
 } from "react-icons/lu";
 
 export const NAV = [
@@ -9,9 +9,10 @@ export const NAV = [
   { id: "todos", label: "To-dos", icon: <LuSquareCheckBig />, key: "4" },
   { id: "notes", label: "Notes", icon: <LuNotebookPen />, key: "5" },
   { id: "classes", label: "Classes", icon: <LuBookOpen />, key: "6" },
+  { id: "copilot", label: "Copilot", icon: <LuSparkles />, key: "7" },
 ];
 
 export const PAGE_META = {
   ...Object.fromEntries(NAV.map((n) => [n.id, n])),
-  settings: { id: "settings", label: "Settings", icon: <LuSettings />, key: "7" },
+  settings: { id: "settings", label: "Settings", icon: <LuSettings />, key: "8" },
 };

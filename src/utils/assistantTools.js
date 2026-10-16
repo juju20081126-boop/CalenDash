@@ -404,7 +404,7 @@ const SPECS = {
   },
 };
 
-/** Tool definitions in the OpenAI-compatible format (OpenAI and GitHub Models). */
+/** Tool definitions in the OpenAI chat format; server/ai/formats.js converts them for other APIs. */
 export const TOOLS = Object.entries(SPECS).map(([name, spec]) => ({
   type: "function",
   function: {

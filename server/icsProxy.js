@@ -177,11 +177,16 @@ async function handle(req, res) {
   res.end(text);
 }
 
+export function createIcsHandler() {
+  return (req, res) => {
+    handle(req, res).catch(() => sendError(res, 500, "Unexpected error while syncing."));
+  };
+}
+
 export function icsProxy() {
+  const handler = createIcsHandler();
   const mount = (server) => {
-    server.middlewares.use("/api/ics", (req, res) => {
-      handle(req, res).catch(() => sendError(res, 500, "Unexpected error while syncing."));
-    });
+    server.middlewares.use("/api/ics", handler);
   };
   return {
     name: "calendash-ics-proxy",
