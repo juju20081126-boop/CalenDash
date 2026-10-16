@@ -6,7 +6,7 @@
 **Status:** The desktop app is built and works locally on Windows. All 148 tests and lint pass. **Not verified yet:**
 - a real Google sign-in in the desktop app (only a fake Google server has been tested);
 - the GitHub Actions CI and release workflows (nothing has been pushed);
-- the live download page (the repo is private and Pages is off);
+- the live download page (served from the public CalenDash-releases repo; it finds files only after a release is published);
 - the Mac build;
 - Gemini CLI and OpenCode as Copilot agents: both fail on this PC for reasons outside CalenDash (see the AI sources table), so they couldn't be tested; Ollama with a real install (not installed here).
 
@@ -77,7 +77,7 @@ Screenshots from the build are in the Antigravity agent's local session folder, 
 | 3 | Windows installer works | ⚠️ | The installer was built, installed and uninstalled (the install folder is gone). `app.asar` contains only `dist/`, `electron/`, `server/`, `package.json`, and in `node_modules` only `electron-updater` and its dependencies, for in-app updates (checked by Claude on Oct 16; it held zero `node_modules` before updates were added). **Missing:** screenshots of the shortcuts, the no-admin install, an iCal subscription loading and a second launch. The tested installer was version 1.0.0, built before the version bump. |
 | 4 | Google sign-in works in the system browser with the built-in key | ❌ | **Not done.** `tests/googleE2E.test.mjs` passes against a fake Google server, but no real Google sign-in has happened in the desktop app (no token in the app-data folder). Needs step 2 and step 7 in section 4. |
 | 5 | A `v*` tag builds the `.exe` and `.dmg` into a draft release | ⚠️ | Workflows are committed but have never run. Needs a push. |
-| 6 | Download page detects the OS and shows first-open steps | ⚠️ | Built, with screenshots at desktop and 390 px in light and dark mode. Not live: the repo is private and Pages is off. The download button only finds files after a release is published. |
+| 6 | Download page detects the OS and shows first-open steps | ⚠️ | Built, with screenshots at desktop and 390 px in light and dark mode. Served by GitHub Pages from the public CalenDash-releases repo. The download button only finds files after a release there is published. |
 | 7 | Git history scanned for secrets | ✅ | Clean as of `89076e6` (re-run by Claude). The only pattern match is the scan command written in `docs/desktop-app-goal.md`. Re-run if new commits are added before going public. |
 | 8 | Mac checklist passes | ⚠️ | Not tested; there's no Mac here. See [`docs/mac-test-checklist.md`](docs/mac-test-checklist.md). |
 
@@ -87,20 +87,18 @@ Screenshots from the build are in the Antigravity agent's local session folder, 
 
 1. **Google Cloud:** confirm the **Desktop app** OAuth client with the Calendar API enabled. Set the consent screen to **In production** (unverified). In "Testing", sign-ins expire every 7 days and only listed test users can sign in.
 2. **Real sign-in test with your own key (M1 checkpoint):** put `google-oauth.json` in `%APPDATA%\calendash` (`C:\Users\<you>\AppData\Roaming\calendash`), run `npm run desktop`, then go to **Settings → Google Calendar → Connect**.
-3. **GitHub secrets:** add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` under Settings → Secrets and variables → Actions.
+3. **GitHub secrets:** add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `RELEASES_TOKEN` under Settings → Secrets and variables → Actions. `RELEASES_TOKEN` is a fine-grained personal access token with **Contents: Read and write** on `juju20081126-boop/CalenDash-releases` only. It expires, so renew it before then or releases stop building.
 4. **Push the branch:** `git push -u origin desktop-app`, then confirm the CI workflow passes.
-5. **Merge into `master`** (for example with a pull request). Releases and the download page are built from `master`. The "Deploy Pages" workflow will fail on this push until step 10; that's expected.
-6. **Tag from `master`:** `git checkout master && git pull && git tag v2.0.0 && git push origin v2.0.0`. The tag must be `v` plus the `version` in `package.json`; a tag like `v2.0.0-rc.1` won't match the release electron-builder creates. The workflow uploads `CalenDash-Setup-2.0.0.exe` and `CalenDash-2.0.0-universal.dmg` to a **draft** release that only you can see.
+5. **Merge into `master`** (for example with a pull request). Releases are built from `master`, and the "Sync public site" workflow copies `site/index.html` and `TERMS_OF_SERVICE.md` into the public repo.
+6. **Tag from `master`:** `git checkout master && git pull && git tag v2.0.0 && git push origin v2.0.0`. The tag must be `v` plus the `version` in `package.json`; a tag like `v2.0.0-rc.1` won't match the release electron-builder creates. The workflow uploads `CalenDash-Setup-2.0.0.exe` and `CalenDash-2.0.0-universal.dmg` to a **draft** release in the public [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases) repo that only you can see.
 7. **Built-in key test:** install the `.exe` from the draft and connect Google Calendar.
 8. **Mac test:** run [`docs/mac-test-checklist.md`](docs/mac-test-checklist.md) on the borrowed Mac.
-9. **Make the repo public.** Re-run the history scan first if there are new commits.
-10. **Enable GitHub Pages** (Settings → Pages → Source: GitHub Actions), then re-run the "Deploy Pages" workflow.
-11. **Publish the draft release.** After this, the download page button and the in-app update banner can find it.
+9. **Publish the draft release** in CalenDash-releases. After this, the download page (https://juju20081126-boop.github.io/CalenDash-releases/) and the in-app update banner can find it. This code repo stays private; only the installers, the download page and the Terms are public.
 
 **Shipping an update later:** bump `version` in `package.json` (for example `2.0.1`), commit, merge into
 `master`, tag `v2.0.1` from `master` and push the tag. CI builds a draft with the `.exe`, `latest.yml`
 and `.blockmap`; publish it. Installed Windows apps offer the update on their next launch. This only
-works once the repo is public and the release is published (drafts and private repos look like
+works once the release in CalenDash-releases is published (drafts look like
 "Couldn't check for updates").
 
 > **Never share a local build from `release/`.** `npm run dist` compiles your personal `src/data` files into the app. Only distribute the builds GitHub Actions makes from a clean checkout.
@@ -114,7 +112,7 @@ works once the repo is public and the release is published (drafts and private r
 | **Frontend UI** | React 19, Framer Motion (animations), React Icons, Inter font |
 | **Tooling & Build** | Vite 8, ESLint 10, Node.js test runner |
 | **Desktop** | Electron 44.5.1, electron-builder 26.17.0 (both pinned) |
-| **CI / Release** | GitHub Actions (`ci.yml`, `release.yml`, `pages.yml`), GitHub Releases, GitHub Pages |
+| **CI / Release** | GitHub Actions (`ci.yml`, `release.yml`, `sync-site.yml`), GitHub Releases and GitHub Pages in the public `CalenDash-releases` repo |
 | **Date & Calendar** | `date-fns 4.x`, `ical.js 2.x` |
 | **Local Proxies** | `server/icsProxy.js` (CORS bypass for calendar feeds), `server/google.js` (OAuth & Calendar API relay), `server/ai.js` (Copilot's AI relay: API keys, Ollama, agent CLIs) |
 | **Data Storage** | `localStorage` (runtime state), `.calendash/` or the desktop app-data folder (OAuth token), `src/data/*.json` (seed data, compiled in at build time) |
@@ -126,7 +124,7 @@ works once the repo is public and the release is published (drafts and private r
 ```
 AI powered Calander/
 ├── .calendash/               # Local token storage when run from source (gitignored)
-├── .github/workflows/        # ci.yml, release.yml, pages.yml
+├── .github/workflows/        # ci.yml, release.yml, sync-site.yml
 ├── build/icon.png            # 1024 px app icon (electron-builder makes .ico/.icns from it)
 ├── dist/                     # Compiled production assets (gitignored)
 ├── docs/

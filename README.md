@@ -32,8 +32,8 @@ Use **Settings → Your data** to download a backup or move to another computer.
 
 The easiest way to use CalenDash on Windows or Mac. No terminal, no Node.js, and no account needed.
 
-- **Windows:** Download the latest `CalenDash-Setup-<version>.exe` (for example `CalenDash-Setup-2.0.0.exe`) from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Double-click to install. On the "Windows protected your PC" screen, click **More info → Run anyway**.
-- **macOS:** Download the latest `CalenDash-<version>-universal.dmg` (for example `CalenDash-2.0.0-universal.dmg`) from [Releases](https://github.com/juju20081126-boop/CalenDash/releases/latest). Drag CalenDash into your Applications folder. On first open, macOS will state the app cannot be opened because Apple cannot check it for malicious software. Click **Done**, then go to **System Settings → Privacy & Security**, scroll to the Security section, click **Open Anyway**, and enter your password.
+- **Windows:** Download the latest `CalenDash-Setup-<version>.exe` (for example `CalenDash-Setup-2.0.0.exe`) from [Releases](https://github.com/juju20081126-boop/CalenDash-releases/releases/latest). Double-click to install. On the "Windows protected your PC" screen, click **More info → Run anyway**.
+- **macOS:** Download the latest `CalenDash-<version>-universal.dmg` (for example `CalenDash-2.0.0-universal.dmg`) from [Releases](https://github.com/juju20081126-boop/CalenDash-releases/releases/latest). Drag CalenDash into your Applications folder. On first open, macOS will state the app cannot be opened because Apple cannot check it for malicious software. Click **Done**, then go to **System Settings → Privacy & Security**, scroll to the Security section, click **Open Anyway**, and enter your password.
 
 ### Moving data from the browser version
 If you previously used CalenDash in your web browser:
@@ -48,8 +48,9 @@ reopens CalenDash. You can also check any time in **Settings → About & updates
 links to the download page instead (unsigned Mac apps can't update themselves).
 
 **Shipping an update (maintainers):** bump `version` in `package.json`, merge into `master`, tag `v<version>`
-and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml`. Publish the
-draft and installed apps offer it on their next launch. Full steps are in [HANDOFF.md](HANDOFF.md).
+and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml` in the public
+[CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases) repo (this code repo stays
+private). Publish the draft and installed apps offer it on their next launch. Full steps are in [HANDOFF.md](HANDOFF.md).
 
 ---
 

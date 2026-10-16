@@ -57,7 +57,7 @@
     "publish": {
       "provider": "github",
       "owner": "juju20081126-boop",
-      "repo": "CalenDash",
+      "repo": "CalenDash-releases",
       "releaseType": "draft"
     },
     "win": {

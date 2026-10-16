@@ -6,22 +6,30 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  RELEASES_REPO: juju20081126-boop/CalenDash-releases
 
 jobs:
   # One draft first: the Windows and Mac builds would otherwise each create their own.
+  # Releases go to the public CalenDash-releases repo so the code here can stay private.
   draft:
     runs-on: ubuntu-latest
     steps:
       - name: Create the draft release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is missing. It needs Contents read and write on $RELEASES_REPO."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$RELEASES_REPO" > /dev/null 2>&1; then
             echo "A release for $TAG already exists; the builds will upload into it."
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "${TAG#v}" --notes ""
+            gh release create "$TAG" --repo "$RELEASES_REPO" --draft --title "${TAG#v}" --notes ""
           fi
 
   release:
@@ -69,5 +77,5 @@ jobs:
 
       - name: Package and upload to draft release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: npx electron-builder --publish always

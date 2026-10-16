@@ -203,7 +203,7 @@ function GoogleSection() {
   );
 }
 
-const RELEASES_URL = "https://github.com/juju20081126-boop/CalenDash/releases/latest";
+const RELEASES_URL = "https://github.com/juju20081126-boop/CalenDash-releases/releases/latest";
 
 function AboutSection() {
   const updates = useUpdates();

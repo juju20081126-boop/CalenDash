@@ -1,7 +1,7 @@
 import { LuArrowRight, LuExternalLink } from "react-icons/lu";
 import { Button, Logo } from "./ui.jsx";
 
-const TERMS_URL = "https://github.com/juju20081126-boop/CalenDash/blob/master/TERMS_OF_SERVICE.md";
+const TERMS_URL = "https://github.com/juju20081126-boop/CalenDash-releases/blob/main/TERMS_OF_SERVICE.md";
 
 const SUMMARY_POINTS = [
   {
