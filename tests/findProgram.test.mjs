@@ -54,6 +54,15 @@ test("on Windows, an npm .cmd launcher is run as node + its script, never throug
   assert.deepEqual(found, { command: node, prefixArgs: [script] });
 });
 
+test("on Windows, an npm .cmd launcher that calls a binary .exe is resolved to the binary directly", async () => {
+  const npmDir = await tempDir("npm-claude");
+  const bin = await touch(path.join(npmDir, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"));
+  const shimText = `@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n`;
+  await touch(path.join(npmDir, "claude.cmd"), shimText);
+  const found = findProgram("claude", { platform: "win32", env: winEnv(npmDir) });
+  assert.deepEqual(found, { command: bin, prefixArgs: [] });
+});
+
 test("on Windows, a node.exe next to the launcher is preferred", async () => {
   const npmDir = await tempDir("npm");
   await touch(path.join(npmDir, "gemini.cmd"), npmShim("node_modules\\@google\\gemini-cli\\bundle\\gemini.js"));

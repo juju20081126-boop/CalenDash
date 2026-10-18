@@ -244,7 +244,9 @@ export function createGoogleHandler(options = {}) {
       const state = b64url(crypto.randomBytes(24));
       const verifier = b64url(crypto.randomBytes(48));
       const challenge = b64url(crypto.createHash("sha256").update(verifier).digest());
-      const redirectUri = `http://${req.headers.host}/api/google/callback`;
+      const parsedHost = new URL(`http://${req.headers.host || "localhost"}`);
+      const host = parsedHost.port ? `127.0.0.1:${parsedHost.port}` : "127.0.0.1";
+      const redirectUri = `http://${host}/api/google/callback`;
       const now = Date.now();
       for (const [k, v] of pendingAuth) if (now - v.created > AUTH_TTL_MS) pendingAuth.delete(k);
       pendingAuth.set(state, { verifier, redirectUri, created: now });

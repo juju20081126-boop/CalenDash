@@ -1,7 +1,7 @@
 {
   "name": "calendash",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "main": "electron/main.js",
   "scripts": {
@@ -52,7 +52,8 @@
       "dist/**",
       "electron/**",
       "server/**",
-      "package.json"
+      "package.json",
+      "electron/google-client.json"
     ],
     "publish": {
       "provider": "github",

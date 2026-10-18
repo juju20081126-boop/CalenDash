@@ -68,7 +68,8 @@ jobs:
             require('fs').writeFileSync('electron/google-client.json', JSON.stringify(data, null, 2));
             console.log('Built-in Google OAuth credentials written to electron/google-client.json');
           } else {
-            console.warn('::warning::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET secret is missing. Built-in Google sign-in will not be bundled.');
+            console.error('::error::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET secret is missing. Built-in Google sign-in will not be bundled.');
+            process.exit(1);
           }
           "
 
