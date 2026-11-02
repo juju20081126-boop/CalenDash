@@ -4,6 +4,8 @@
  *
  *   FAKE_AGENT_MODE    json | wrapped | text | hang | fail | fail-noisy | fail-json | models
  *   FAKE_AGENT_RECORD  file to write { argv, stdin, cwd, pid, files } into
+ *   FAKE_AGENT_STDIN_WAIT_MS  give up on stdin if nothing arrives in this many ms, like Claude Code (3 s)
+ *   FAKE_AGENT_LINGER_MS      after giving up, keep running this long before failing, like a real exit
  */
 import fs from "node:fs";
 
@@ -64,3 +66,20 @@ process.stdin.on("end", () => {
     setInterval(() => {}, 1000);
   }
 });
+
+// Claude Code in --print mode (2.1.300 to at least 2.1.316) stops waiting for stdin when no data arrives within
+// 3 s; any first data cancels that limit. After giving up it ignores stdin and fails with this error.
+const stdinWaitMs = Number(process.env.FAKE_AGENT_STDIN_WAIT_MS || 0);
+if (stdinWaitMs > 0) {
+  const giveUp = setTimeout(() => {
+    process.stdin.removeAllListeners("data");
+    process.stdin.removeAllListeners("end");
+    process.stdin.pause();
+    process.stderr.write("Warning: no stdin data received in 3s, proceeding without it.\n");
+    setTimeout(() => {
+      process.stderr.write("Error: Input must be provided either through stdin or as a prompt argument when using --print\n");
+      process.exit(1);
+    }, Number(process.env.FAKE_AGENT_LINGER_MS || 0));
+  }, stdinWaitMs);
+  process.stdin.once("data", () => clearTimeout(giveUp));
+}
