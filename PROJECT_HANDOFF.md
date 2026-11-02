@@ -58,7 +58,7 @@ The sidebar has seven pages (keyboard shortcuts `1`–`7`), plus Settings (`8`):
 - **Any iCal link** (Outlook, Apple, Google, ManageBac): read-only, refreshed every 30 minutes.
 
 **Copilot tools** (`src/utils/assistantTools.js`): `add/update/complete/delete_task`,
-`add/update/delete_event`, `add/update/complete/delete_todo`, and (uncommitted)
+`add/update/delete_event`, `add/update/complete/delete_todo`, and (new in PR #3)
 `add/update/delete_class`. Events from subscribed calendars are read-only to the AI.
 
 ---
