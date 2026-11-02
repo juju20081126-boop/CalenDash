@@ -56,3 +56,12 @@ test("Copilot's system prompt carries the date, the planner snapshot and the sub
   assert.match(prompt, /Physics lab report due/);
   assert.match(prompt, /subscribed_events come from calendars/);
 });
+
+test("Copilot is told it can set up classes and should suggest them from titles instead of refusing", async () => {
+  const { buildSystemPrompt } = await import("../src/utils/chatEngine.js");
+  const prompt = buildSystemPrompt(buildContext(base, NOW), NOW);
+  assert.match(prompt, /tasks, events, to-dos or classes, call the tools/);
+  assert.match(prompt, /work out the classes from the titles/);
+  assert.match(prompt, /turn subscribed items into tasks with add_task/);
+  assert.match(prompt, /say what you'll do once they confirm, never that it's done/);
+});

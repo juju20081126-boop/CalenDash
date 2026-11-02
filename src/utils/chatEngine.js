@@ -1,33 +1,35 @@
 import { format } from "date-fns";
 import { stripMarkdown } from "./stripMarkdown.js";
-import { TOOLS, checkTool } from "./assistantTools.js";
+import { TOOLS, checkBatch } from "./assistantTools.js";
 import { buildContext } from "./aiContext.js";
 import { getSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs } from "./aiSource.js";
 import { GITHUB_RETIRED, GITHUB_RETIRED_MESSAGE } from "../../server/ai/providers.js";
 
 /* ─── AI call with tool support ─── */
 
-/** Turns the model's tool calls into proposals the user confirms. Nothing is run here. */
+/**
+ * Turns the model's tool calls into proposals the user confirms. Nothing is run
+ * here. They're checked as one batch, so a task can use a class proposed above it.
+ */
 export function toProposals(toolCalls, store) {
-  return (toolCalls || []).map((call, i) => {
-    const name = call.function?.name || "";
+  const calls = (toolCalls || []).map((call, i) => {
     let args;
     try {
       args = JSON.parse(call.function?.arguments || "{}");
     } catch {
-      return { id: call.id || String(i), name, args: null, ok: false, error: "The request was malformed." };
+      args = null;
     }
-    const checked = checkTool(name, args, store);
-    return {
-      id: call.id || String(i),
-      name,
-      args,
-      ok: checked.ok,
-      summary: checked.summary,
-      destructive: checked.destructive,
-      error: checked.error,
-    };
+    return { id: call.id || String(i), name: call.function?.name || "", args };
   });
+  // Unparseable arguments stay null, which checkBatch rejects as malformed.
+  const checked = checkBatch(calls, store);
+  return calls.map((call, i) => ({
+    ...call,
+    ok: checked[i].ok,
+    summary: checked[i].summary,
+    destructive: checked[i].destructive,
+    error: checked[i].error,
+  }));
 }
 
 /**
@@ -54,8 +56,9 @@ Current data: ${JSON.stringify(ctx)}
 Rules:
 - Be concise. No markdown, no bold, no symbols, no italics.
 - For lists, use simple dashes.
-- To add, change, complete or delete tasks, events or to-dos, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes.
-- subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them.
+- To add, change, complete or delete tasks, events, to-dos or classes, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes. You can call several tools at once. When you call tools, say what you'll do once they confirm, never that it's done.
+- subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them, but you can turn subscribed items into tasks with add_task when the user asks.
+- When the user asks you to set up their classes, work out the classes from the titles of their tasks and subscribed_events and call add_class for each one, using clear subject names (e.g. "AP Environmental Science" for APES). Your guesses are fine: the user reviews them on the confirm card. Then mention any titles you couldn't place.
 - Use ids and uids exactly as they appear in the data. Work out dates like "Friday" from today's date; "Friday" means the next one coming up.
 - If a request is unclear (which task? what day?), ask a short question instead of guessing.
 - Do not mention that you are an AI.`;

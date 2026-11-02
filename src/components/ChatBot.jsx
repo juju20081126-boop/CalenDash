@@ -10,7 +10,7 @@ import { askAI, warmAgent } from "../utils/chatEngine.js";
 import { processQuery } from "../utils/localAssistant.js";
 import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
-import { executeTool } from "../utils/assistantTools.js";
+import { executeBatch } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
 import { Button, IconButton } from "./ui.jsx";
 import { BlurSwap, Reveal } from "./Reveal.jsx";
@@ -191,7 +191,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
   const confirmProposal = (message) => {
     if (message.status !== "pending") return;
     // Re-checked against the data as it is now, in case it changed since the card appeared.
-    const results = message.proposals.filter((p) => p.ok).map((p) => executeTool(p.name, p.args, store));
+    const results = executeBatch(message.proposals.filter((p) => p.ok), store);
     patchMessage(message.id, { status: "confirmed" });
     const lines = results.map((r) => (r.ok ? r.message : r.error));
     addMessage({ role: "assistant", type: "ai", text: lines.join("\n"), historyText: `The user confirmed. Result:\n${lines.join("\n")}` });
@@ -213,7 +213,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
   const onSourceSaved = (next) => {
     setSource(next);
     setShowKeyInput(false);
-    addMessage({ role: "assistant", text: `${sourceLabel(next)} connected. I can answer questions and, once you confirm, add or change tasks, events and to-dos.`, type: "help" });
+    addMessage({ role: "assistant", text: `${sourceLabel(next)} connected. I can answer questions and, once you confirm, add or change tasks, events, to-dos and classes.`, type: "help" });
   };
 
   const onSourceRemoved = () => {
