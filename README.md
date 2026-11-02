@@ -50,7 +50,7 @@ links to the download page instead (unsigned Mac apps can't update themselves).
 **Shipping an update (maintainers):** bump `version` in `package.json`, merge into `master`, tag `v<version>`
 and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml` in the public
 [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases) repo (this code repo stays
-private). Publish the draft and installed apps offer it on their next launch. Full steps are in [HANDOFF.md](HANDOFF.md).
+private). Publish the draft and installed apps offer it on their next launch. Full steps are in [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md#shipping-an-update).
 
 ---
 
