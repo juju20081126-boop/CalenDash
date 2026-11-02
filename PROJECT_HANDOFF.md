@@ -2,7 +2,7 @@
 
 **Updated:** November 2, 2026
 **Version:** 2.0.1 (published, marked "Latest" in the public releases repo)
-**Branch:** `master`, in sync with `origin/master` at `2251838`, plus uncommitted work (see [Current state](#current-state))
+**Branch:** `master`. The Copilot class tools came in through PR #3 (`copilot-class-tools`).
 **Owner:** Justin (`juju20081126-boop` on GitHub)
 
 ---
@@ -34,8 +34,8 @@ browser version (`npm run dev` on port 5173) still exists but is now only for te
 | Item | Status |
 |---|---|
 | Latest release | **v2.0.1**, published Oct 18, 2026 in [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases/releases). v2.0.0 was published Oct 16. |
-| Tests | **184/184 pass** (`npm test`, run Nov 2 with the uncommitted changes in place). |
-| Uncommitted work | **Copilot can now manage classes.** New tools `add_class`, `update_class` and `delete_class`, plus batched checking (`checkBatch` / `executeBatch`), so one confirm card can add a class *and* tasks that use it. The system prompt now tells the AI it can guess classes from task and calendar titles. Files: `src/utils/assistantTools.js`, `src/utils/chatEngine.js`, `src/components/ChatBot.jsx`, `tests/assistantTools.test.mjs`, `tests/aiContext.test.mjs`. Proposals were spot-checked in the installed app (Oct 19), but **Confirm was never clicked with real data** and the work isn't committed. |
+| Tests | **184/184 pass** (`npm test` on Nov 2, and in GitHub CI on PR #3). |
+| Newest work | **Copilot can now manage classes** (PR #3). New tools `add_class`, `update_class` and `delete_class`, plus batched checking (`checkBatch` / `executeBatch`), so one confirm card can add a class *and* tasks that use it. The system prompt now tells the AI it can guess classes from task and calendar titles. Files: `src/utils/assistantTools.js`, `src/utils/chatEngine.js`, `src/components/ChatBot.jsx`, `tests/assistantTools.test.mjs`, `tests/aiContext.test.mjs`. Proposals were spot-checked in the installed app (Oct 19), but **Confirm was never clicked with real data**. |
 | Repos | Code: `juju20081126-boop/CalenDash` (**private**). Public: `juju20081126-boop/CalenDash-releases` (installers, update files, download page, Terms). |
 | Download page | https://juju20081126-boop.github.io/CalenDash-releases/ |
 
@@ -162,8 +162,8 @@ Changes to `site/` or `TERMS_OF_SERVICE.md` on `master` are copied to the public
 ## Open items and known issues
 
 **Next up**
-1. **Finish the class tools:** test them in the installed app with real data (including clicking
-   Confirm), then commit.
+1. **Finish the class tools:** test them in the installed app with real data, including clicking
+   Confirm. This needs Justin's PC.
 2. **Intermittent Copilot 502** with Claude Code: *"Input must be provided either through stdin
    or as a prompt argument when using --print"*. It happens on a request right after another one.
    The likely cause is the pre-started agent process. A retry works. Not investigated yet.
@@ -199,6 +199,7 @@ install · Linux packages · Google app verification (removes the "unverified ap
 
 ## Other docs
 
+- `CLAUDE.md`: working rules for Claude sessions (read automatically)
 - `README.md`: user-facing guide (install, calendars, Copilot, privacy)
 - `HANDOFF.md`: Oct 15 detailed log of the desktop app milestones and AI-source test results
 - `TERMS_OF_SERVICE.md`: shown on first launch and on the public site
