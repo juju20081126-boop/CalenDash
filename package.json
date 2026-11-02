@@ -41,7 +41,7 @@
     "vite": "^8.0.12"
   },
   "description": "A local-first calendar, task and to-do planner that syncs your Google, Outlook and Apple calendars. Runs on your own computer.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "build": {
     "appId": "com.calendash.app",
     "productName": "CalenDash",

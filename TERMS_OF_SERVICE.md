@@ -10,7 +10,7 @@ By installing, launching, downloading, or using CalenDash, you agree to be bound
 
 ## 1. Description of the Application
 
-CalenDash is an open-source, local-first academic planner, calendar, and task manager. It runs locally on your computer and displays your schedules, to-dos, notes, and classes. It can also integrate with third-party calendar providers (Google Calendar, Apple iCloud Calendar, Microsoft Outlook) and optional AI sources: AI service providers (such as OpenAI, Anthropic or Google), a local AI model, or an AI agent program installed on your computer.
+CalenDash is a free, local-first academic planner, calendar, and task manager. It runs locally on your computer and displays your schedules, to-dos, notes, and classes. It can also integrate with third-party calendar providers (Google Calendar, Apple iCloud Calendar, Microsoft Outlook) and optional AI sources: AI service providers (such as OpenAI, Anthropic or Google), a local AI model, or an AI agent program installed on your computer.
 
 ---
 
@@ -58,19 +58,9 @@ You agree that you will:
 
 ## 5. Software License & Intellectual Property
 
-CalenDash is released under the **MIT License**.
+CalenDash is free to download and use. The Software, including its source code, design, name, and logo, is owned by its author, and **all rights are reserved**.
 
-```
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-```
+You may install and use CalenDash free of charge on your own devices. You may not copy, modify, distribute, sell, or create derivative works of the Software, except as allowed by applicable law.
 
 ---
 

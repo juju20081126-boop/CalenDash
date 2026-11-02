@@ -99,7 +99,7 @@ async function main() {
   3. ${c.bold}Optional AI Copilot:${c.reset} Uses your own AI (an API key, a local model, or an
      AI tool on your computer). No calendar changes are ever made without your explicit
      confirmation.
-  4. ${c.bold}License & Liability:${c.reset} Distributed under the open-source MIT License
+  4. ${c.bold}License & Liability:${c.reset} Free to use, with all rights reserved, and provided
      without warranties. You maintain ownership and responsibility for your data.
 `);
 

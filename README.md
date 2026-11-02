@@ -4,8 +4,6 @@ A calm, local-first planner for your schedule, tasks and to-dos. It brings in yo
 **Google Calendar, Outlook and Apple Calendar** events, runs on your own computer,
 and needs no account.
 
-![License](https://img.shields.io/badge/license-MIT-blue)
-
 ## Features
 
 - **Overview dashboard**: what's next, task progress, today's to-dos, a mini month calendar and countdowns to upcoming deadlines
@@ -92,7 +90,7 @@ Working on the desktop app?
   keep that installer to yourself.
 
 ## Terms of Service & Privacy
-CalenDash is 100% local-first and stores your schedules, tasks, notes, and credentials on your computer. Please see [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md) for full terms, privacy guarantees, and open-source license details.
+CalenDash is 100% local-first and stores your schedules, tasks, notes, and credentials on your computer. Please see [TERMS_OF_SERVICE.md](TERMS_OF_SERVICE.md) for full terms, privacy guarantees, and license details.
 
 ## Connecting your calendars
 
@@ -225,4 +223,5 @@ React 19, Vite, Framer Motion, date-fns, ical.js, Lucide icons.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Free to use, all rights reserved. See [LICENSE](LICENSE). Versions 2.0.1 and earlier were released under
+the MIT License.
