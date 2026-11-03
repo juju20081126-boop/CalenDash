@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { SPRING } from "./utils/motion.js";
+import { dueLaterToday, msUntilTomorrow } from "./utils/dueToday.js";
 import { rangeDirection } from "./utils/calendarNav.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { DataProvider } from "./store/dataStore.jsx";
@@ -84,27 +85,42 @@ function writeLocal(key, value) {
 
 function ReminderCheck() {
   const { tasks } = useData();
+  const tasksRef = useRef(tasks);
+  useEffect(() => { tasksRef.current = tasks; }, [tasks]);
+
+  // Today's date. It moves on just after midnight, and when the window comes back into view (a sleeping
+  // computer can delay the timer), so an app left open overnight still gets the next day's notice.
+  const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => {
-    if (typeof Notification === "undefined") return;
-    if (Notification.permission === "denied") return;
-    const today = new Date().toDateString();
-    if (readLocal(NOTIF_CHECKED_KEY, "") === today) return;
-    writeLocal(NOTIF_CHECKED_KEY, today);
-    if (Notification.permission === "default") Notification.requestPermission();
-    if (Notification.permission !== "granted") return;
-    const now = new Date();
-    const dayEnd = new Date(now);
-    dayEnd.setHours(23, 59, 59);
-    const soon = (tasks || []).filter((t) => {
-      const d = new Date(t.due);
-      return d >= now && d <= dayEnd;
-    });
-    if (soon.length > 0) {
-      new Notification(`CalenDash: ${soon.length} task${soon.length > 1 ? "s" : ""} due today`, {
-        body: soon.map((t) => (t.class ? `${t.title} (${t.class})` : t.title)).join("\n"),
-      });
+    const refresh = () => setDay(new Date().toDateString());
+    const timer = setTimeout(refresh, msUntilTomorrow());
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [day]);
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (typeof Notification === "undefined" || Notification.permission === "denied") return;
+    const show = () => {
+      // The day is marked only once a notice could be shown, so asking for permission doesn't use it up.
+      if (Notification.permission !== "granted" || readLocal(NOTIF_CHECKED_KEY, "") === day) return;
+      writeLocal(NOTIF_CHECKED_KEY, day);
+      const soon = dueLaterToday(tasksRef.current);
+      if (soon.length > 0) {
+        new Notification(`CalenDash: ${soon.length} task${soon.length > 1 ? "s" : ""} due today`, {
+          body: soon.map((t) => (t.class ? `${t.title} (${t.class})` : t.title)).join("\n"),
+        });
+      }
+    };
+    if (Notification.permission === "granted") show();
+    else if (!asked.current) {
+      asked.current = true; // ask once per run of the app
+      Promise.resolve(Notification.requestPermission()).then(show, () => {});
     }
-  }, [tasks]);
+  }, [day]);
   return null;
 }
 
