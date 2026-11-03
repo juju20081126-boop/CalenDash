@@ -13,6 +13,7 @@ import EventDetails from "./components/EventDetails.jsx";
 import { Modal } from "./components/ui.jsx";
 import LaunchIntro from "./components/LaunchIntro.jsx";
 import UpdateBanner from "./components/UpdateBanner.jsx";
+import SaveWarning from "./components/SaveWarning.jsx";
 import { TERMS_VERSION, TERMS_KEY } from "./utils/version.js";
 export { TERMS_VERSION };
 import "./App.css";
@@ -253,6 +254,7 @@ function Shell({ theme }) {
               onOpenMenu={() => setMenuOpen(true)}
             />
             <div className={`main-scroll ${FIXED_PAGES.has(page) ? "is-fixed" : ""}`}>
+              <SaveWarning />
               <UpdateBanner />
               {/* No exit animation: the new page is usable the instant you pick it.
                   Suspense sits outside so a page that is still loading fades in once it's here. */}

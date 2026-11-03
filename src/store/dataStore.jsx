@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { DataContext } from "./useData.js";
 import { addDays } from "date-fns";
 import { buildSampleData } from "../utils/sampleData.js";
+import { persist } from "../utils/storage.js";
 import { parseIcs, normalizeFeedUrl } from "../utils/ics.js";
 import { isTaskDone, isTaskOverdue } from "../utils/events.js";
 import { findImported, withoutImported } from "../utils/legacyImport.js";
@@ -91,13 +92,6 @@ function loadSyncCache() {
   return {};
 }
 
-function persist(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage full or unavailable. The app keeps working from memory.
-  }
-}
 
 async function fetchFeed(url) {
   let res;
@@ -181,7 +175,9 @@ export function DataProvider({ children }) {
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; }, [data]);
 
-  useEffect(() => { persist(STORAGE_KEY, data); }, [data]);
+  // Planner data comes first: when storage is full, the calendar cache (fetched again on the next sync) makes room.
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => { setSaveFailed(!persist(STORAGE_KEY, data, { canDrop: [SYNC_KEY] })); }, [data]);
   useEffect(() => { persist(SYNC_KEY, syncCache); }, [syncCache]);
 
   const update = useCallback((fn) => setData((prev) => fn(prev)), []);
@@ -769,6 +765,7 @@ export function DataProvider({ children }) {
     ...noteHelpers,
     syncCache,
     syncing,
+    saveFailed,
     focusMode,
     setFocusMode,
     updateProfile, completeOnboarding, setPref,
@@ -781,7 +778,7 @@ export function DataProvider({ children }) {
     connectCalendar, syncCalendar, syncAll, removeCalendar, patchCalendar,
     exportData, importData, eraseAll, importedSummary, removeImported,
     google, connectGoogle, disconnectGoogle, cancelGoogleConnect, syncGoogle, copyExistingToGoogle, unlinkedCount, refreshGoogleStatus,
-  }), [data, tasks, noteHelpers, syncCache, syncing, focusMode,
+  }), [data, tasks, noteHelpers, syncCache, syncing, saveFailed, focusMode,
       updateProfile, completeOnboarding, setPref,
       addTask, updateTask, deleteTask, toggleTaskDone,
       addEvent, updateEvent, deleteEvent,

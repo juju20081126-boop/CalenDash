@@ -1501,6 +1501,10 @@ select.input { cursor: pointer; }
   border-radius: var(--r-md);
   font-size: 0.8125rem;
 }
+.update-banner.is-warning {
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+}
 .update-banner-text {
   flex: 1;
   min-width: 0;
