@@ -143,7 +143,7 @@ export default function Onboarding() {
           )}
         </AnimatePresence>
       </div>
-      <p className="onboard-foot">Everything is stored locally in this browser. No sign-up, no tracking.</p>
+      <p className="onboard-foot">Everything is stored on this computer. No sign-up, no tracking.</p>
     </div>
   );
 }

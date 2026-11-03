@@ -365,7 +365,7 @@ export default function SettingsPage({ themeMode, onThemeMode }) {
 
       <Section
         title="Your data"
-        desc="CalenDash has no account and no server. Everything is saved in this browser on this computer. Download a backup to move it to another computer."
+        desc="CalenDash has no account and no server. Everything is saved on this computer. Download a backup to move it to another computer."
       >
         <div className="data-actions">
           <Button variant="secondary" icon={<LuDownload />} onClick={exportData}>Download backup</Button>
