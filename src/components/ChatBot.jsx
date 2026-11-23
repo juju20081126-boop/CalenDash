@@ -10,6 +10,7 @@ import { askAI, warmAgent } from "../utils/chatEngine.js";
 import { processQuery } from "../utils/localAssistant.js";
 import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
+import ChatReply from "./ChatReply.jsx";
 import { executeBatch } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
 import { Button, IconButton } from "./ui.jsx";
@@ -41,33 +42,6 @@ const TYPE_META = {
 
 function formatTime(d) {
   return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-}
-
-function renderBubbleText(text) {
-  return text.split("\n").map((line, j) => {
-    const trimmed = line.trim();
-    if (/^\d+[.)]/.test(trimmed)) {
-      return (
-        <div key={j} className="chat-line chat-line-num">
-          <span className="chat-line-marker">{trimmed.match(/^\d+[.)]/)[0]}</span>
-          <span>{trimmed.replace(/^\d+[.)]\s*/, "")}</span>
-        </div>
-      );
-    }
-    if (/^[-–—•]/.test(trimmed) || /^\s{2,}/.test(line)) {
-      return (
-        <div key={j} className="chat-line chat-line-bullet">
-          <span className="chat-line-dot">•</span>
-          <span>{trimmed.replace(/^[-–—•]\s*/, "").trimStart()}</span>
-        </div>
-      );
-    }
-    if (/^(here'?s|you'?re|i can|there are|no |nothing|try asking)/i.test(trimmed) && j > 0) {
-      return <div key={j} className="chat-line chat-line-section">{trimmed}</div>;
-    }
-    if (trimmed === "") return <div key={j} className="chat-line-spacer" />;
-    return <div key={j} className="chat-line">{trimmed}</div>;
-  });
 }
 
 /** Proposed changes from the assistant. Nothing happens until Confirm is clicked. */
@@ -272,7 +246,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
                 {m.role === "assistant" && meta.label && (
                   <div className="chat-bubble-type">{meta.icon} {meta.label}</div>
                 )}
-                <div className="chat-bubble-text">{renderBubbleText(m.text)}</div>
+                {m.role === "assistant" ? <ChatReply text={m.text} /> : <div className="chat-bubble-text">{m.text}</div>}
                 {m.type === "proposal" && (
                   <ProposalCard
                     message={m}

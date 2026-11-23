@@ -72,3 +72,10 @@ test("the AI is told it is Dash", async () => {
   assert.ok(prompt.startsWith("You are Dash, the assistant inside Justin's CalenDash planner."));
   assert.doesNotMatch(prompt, /Copilot/);
 });
+
+test("the AI may use bold and dash lists, but no headings, tables or code blocks", async () => {
+  const { buildSystemPrompt } = await import("../src/utils/chatEngine.js");
+  const prompt = buildSystemPrompt(buildContext(base, NOW), NOW);
+  assert.match(prompt, /- Be concise\. You can use \*\*bold\*\* for key words and "-" lists\. No headings, tables or code blocks\./);
+  assert.doesNotMatch(prompt, /No markdown/);
+});
