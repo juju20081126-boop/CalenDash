@@ -158,8 +158,8 @@ Cancel leaves everything as it was. Deletes get a red warning icon.
 
 ### Choosing an AI source
 
-The model button is in the message box, at the bottom left next to the send button. It shows the
-model in use (for example **Haiku**), or the AI's name when it uses its default model (for
+The model button is in the message box, at the bottom right, just left of the send button. It shows
+the model in use (for example **Haiku**), or the AI's name when it uses its default model (for
 example **Claude Code**). Until you set up an AI it says **Set up AI**, and clicking it opens
 **Dash's AI settings** right away.
 
