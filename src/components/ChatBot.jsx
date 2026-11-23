@@ -2,14 +2,15 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LuSparkles, LuX, LuArrowUp, LuSettings2, LuTrash2, LuMessageCircle,
+  LuSparkles, LuX, LuSettings2, LuTrash2, LuMessageCircle,
   LuCircleCheck, LuCircleX, LuCircleAlert,
   LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
 import { askAI, warmAgent } from "../utils/chatEngine.js";
 import { processQuery } from "../utils/localAssistant.js";
-import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
+import { getSource, isSourceReady, sourceLabel, saveModel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
+import ChatComposer from "./ChatComposer.jsx";
 import ChatReply from "./ChatReply.jsx";
 import { executeBatch } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
@@ -177,13 +178,6 @@ export default function ChatBot({ onPage = false, slot = null }) {
     addMessage({ role: "assistant", type: "ai", text: "Okay, I didn't change anything.", historyText: "The user cancelled. Nothing was changed." });
   };
 
-  const handleKey = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
   const onSourceSaved = (next) => {
     setSource(next);
     setShowKeyInput(false);
@@ -278,27 +272,17 @@ export default function ChatBot({ onPage = false, slot = null }) {
             ))}
           </div>
         )}
-        <div className="chat-foot">
-          <input
-            ref={inputRef}
-            className="input chat-input"
-            placeholder="Ask about your tasks, events…"
-            aria-label="Message Copilot"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKey}
-          />
-          <motion.button
-            whileTap={{ scale: 0.88 }}
-            transition={SPRING_SNAPPY}
-            className="chat-send"
-            aria-label="Send"
-            onClick={() => handleSend()}
-            disabled={!input.trim()}
-          >
-            <LuArrowUp />
-          </motion.button>
-        </div>
+        <ChatComposer
+          value={input}
+          onChange={setInput}
+          onSend={() => handleSend()}
+          busy={typing}
+          placeholder="Ask Dash anything…"
+          inputRef={inputRef}
+          source={source}
+          onPickModel={(id) => setSource(saveModel(source, id))}
+          onOpenSettings={() => setShowKeyInput(true)}
+        />
       </div>
     </>
   );
