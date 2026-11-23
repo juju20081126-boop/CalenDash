@@ -145,7 +145,7 @@ test("a rejected key and an unknown model get friendly errors", async () => {
       const rejected = await postChat(base, { kind: "key", provider: "groq", apiKey: "gsk_bad" });
       assert.equal((await rejected.json()).error, "That API key was rejected by Groq.");
       const missing = await postChat(base, { kind: "key", provider: "groq", apiKey: "gsk_ok", model: "nope" });
-      assert.equal((await missing.json()).error, 'The model "nope" isn\'t available with this key. Change it in Copilot settings.');
+      assert.equal((await missing.json()).error, 'The model "nope" isn\'t available with this key. Change it in Dash\'s AI settings.');
     });
   } finally {
     await upstream.close();

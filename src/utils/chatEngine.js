@@ -48,7 +48,7 @@ export function warmAgent(source = getSource()) {
 /** Copilot's instructions plus the planner snapshot, sent with every message. */
 export function buildSystemPrompt(ctx, now = new Date()) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `You are Copilot, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
+  return `You are Dash, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
 Right now it is ${format(now, "EEEE, yyyy-MM-dd, h:mm a")} (${zone}).
 
 Current data: ${JSON.stringify(ctx)}
@@ -72,7 +72,7 @@ Rules:
 export async function askAI(messages, store) {
   const source = getSource();
   if (!isSourceReady(source)) {
-    return { error: source.provider === GITHUB_RETIRED ? GITHUB_RETIRED_MESSAGE : "Choose an AI source in Copilot settings." };
+    return { error: source.provider === GITHUB_RETIRED ? GITHUB_RETIRED_MESSAGE : "Choose an AI source in Dash's AI settings." };
   }
 
   const timeoutMs = chatTimeoutMs(source);
@@ -97,7 +97,7 @@ export async function askAI(messages, store) {
     });
     clearTimeout(timer);
     const body = await res.json().catch(() => ({}));
-    if (!res.ok || body.error) return { error: body.error || `Copilot couldn't get an answer (error ${res.status}).` };
+    if (!res.ok || body.error) return { error: body.error || `Dash couldn't get an answer (error ${res.status}).` };
     return {
       text: stripMarkdown((body.text || "").trim()),
       proposals: toProposals(fromRelayToolCalls(body.toolCalls), data),
@@ -105,7 +105,7 @@ export async function askAI(messages, store) {
   } catch (e) {
     clearTimeout(timer);
     if (e.name === "AbortError") {
-      return { error: `No answer after ${timeoutMs / 1000} seconds. Check your internet connection, or try another AI source in Copilot settings.` };
+      return { error: `No answer after ${timeoutMs / 1000} seconds. Check your internet connection, or try another AI source in Dash's AI settings.` };
     }
     return { error: "Couldn't reach CalenDash's local server. Is CalenDash still running?" };
   }

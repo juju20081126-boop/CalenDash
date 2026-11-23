@@ -17,7 +17,7 @@ export const PROVIDERS = [
 
 /** GitHub retired GitHub Models on 2026-07-30, so its tokens can't be used any more. */
 export const GITHUB_RETIRED = "github-retired";
-export const GITHUB_RETIRED_MESSAGE = "GitHub Models was retired by GitHub on July 30, 2026. Choose another AI source in Copilot settings.";
+export const GITHUB_RETIRED_MESSAGE = "GitHub Models was retired by GitHub on July 30, 2026. Choose another AI source in Dash's AI settings.";
 
 /** Best guess at which provider a key belongs to; "custom" when nothing matches. */
 export function guessProvider(key) {

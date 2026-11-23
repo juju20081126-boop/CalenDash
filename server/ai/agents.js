@@ -45,7 +45,7 @@ function describeTool(t) {
 }
 
 export function buildAgentPrompt({ system, messages, tools }) {
-  const conversation = messages.map((m) => `${m.role === "assistant" ? "Copilot" : "User"}: ${m.content}`).join("\n\n");
+  const conversation = messages.map((m) => `${m.role === "assistant" ? "Dash" : "User"}: ${m.content}`).join("\n\n");
   return `${system}
 
 Actions you can propose (each one only happens after the user confirms it in CalenDash):
@@ -247,7 +247,10 @@ export const AGENTS = [
     label: AGENT_LABELS.claude,
     program: "claude",
     readOnlyNote: false, // --tools "" switches every tool off
-    listModels: fixed(["fable", "opus", "sonnet", "haiku"]),
+    listModels: async () => [
+      { id: "fable", label: "Fable" }, { id: "opus", label: "Opus" },
+      { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" },
+    ],
     // fast: low thinking effort, and --safe-mode skips the user's plugins, hooks, MCP servers and CLAUDE.md
     // (--bare would be quicker still, but it ignores the user's Claude sign-in).
     buildRun: ({ model, schemaJson, fast }) => ({

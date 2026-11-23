@@ -244,7 +244,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
         <div className="chat-head-actions">
           <IconButton label="Clear chat" className="icon-btn-sm" onClick={clearChat}><LuTrash2 /></IconButton>
           <IconButton
-            label="Copilot settings"
+            label="Dash's AI settings"
             className="icon-btn-sm"
             aria-expanded={showKeyInput}
             onClick={() => setShowKeyInput((o) => !o)}
