@@ -121,7 +121,8 @@
 }
 .chat-reply pre code { padding: 0; background: none; border-radius: 0; }
 
-/* Something went wrong: a note, so it doesn't read like an answer. */
+/* Something went wrong: a soft red note with a red icon, so it doesn't read like an
+   answer. The text keeps the normal colour so it's easy to read. */
 .chat-error {
   display: flex;
   align-items: flex-start;
@@ -131,12 +132,12 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--ink);
 }
-.chat-error svg { flex-shrink: 0; margin-top: 3px; }
+.chat-error svg { flex-shrink: 0; margin-top: 3px; color: var(--danger); }
 
-/* While Dash works out a reply. */
-.chat-thinking { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+/* While Dash works out a reply, in grey (after .chat-msg.is-dash, so this colour wins). */
+.chat-msg.chat-thinking { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
 .chat-thinking svg { flex-shrink: 0; animation: chat-pulse 1.6s ease-in-out infinite; }
 @keyframes chat-pulse {
   0%, 100% { opacity: 0.45; transform: scale(0.85); }
