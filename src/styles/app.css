@@ -843,17 +843,18 @@ select.input { cursor: pointer; }
 }
 .deadline-empty-actions { display: flex; gap: 8px; margin-top: 10px; }
 
-/* ── Copilot ───────────────────────────────────────────────────── */
+/* ── Dash ──────────────────────────────────────────────────────── */
 
-/* The chat fills this space (see .chat-panel.is-page); a capped column keeps lines readable. */
+/* The chat fills this space edge to edge (see .chat-panel.is-page), so its scrollbar
+   sits at the page's edge; the chat keeps its own column readable. */
 .page.copilot-page {
   width: 100%;
-  max-width: 808px;
+  max-width: none;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 4px 24px 24px;
+  padding: 0;
 }
 
 /* ── Schedule ──────────────────────────────────────────────────── */
@@ -1681,7 +1682,6 @@ select.input { cursor: pointer; }
   .minical { max-width: none; }
 
   .page.schedule { padding-top: 14px; }
-  .page.copilot-page { padding: 8px 12px 12px; }
   .sched-bar { padding: 0 14px 12px; gap: 10px; }
   .sched-title { font-size: 1.125rem; }
   .sched-title-wrap { width: 100%; justify-content: space-between; }

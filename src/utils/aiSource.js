@@ -79,17 +79,6 @@ function hostOf(url) {
   }
 }
 
-/** The status line under "Copilot", e.g. "Claude · claude-haiku-5-5". */
-export function sourceLabel(s) {
-  if (s.kind === "key" && s.provider === GITHUB_RETIRED) return "GitHub Models was retired · choose another AI source";
-  if (!isSourceReady(s)) return "AI off · choose an AI source in settings";
-  if (s.kind === "ollama") return `Ollama · ${s.ollamaModel}`;
-  if (s.kind === "agent") return `${AGENT_LABELS[s.agent] || s.agent} (terminal) · ${s.agentModel || "default"}`;
-  const provider = getProvider(s.provider);
-  const name = provider.id === "custom" ? hostOf(s.baseUrl) : provider.label;
-  return `${name} · ${s.model || provider.defaultModel}`;
-}
-
 /** The part of the source the local server needs for one chat. */
 export function toRequestSource(s) {
   if (s.kind === "ollama") return { kind: "ollama", model: s.ollamaModel };

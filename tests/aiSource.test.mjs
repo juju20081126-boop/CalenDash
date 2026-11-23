@@ -8,7 +8,7 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
 };
 
-const { getSource, saveSource, clearSource, isSourceReady, sourceLabel, toRequestSource, fromRelayToolCalls, chatTimeoutMs, sourceName, pickerLabel, modelChoices, saveModel } = await import("../src/utils/aiSource.js");
+const { getSource, saveSource, clearSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs, sourceName, pickerLabel, modelChoices, saveModel } = await import("../src/utils/aiSource.js");
 
 beforeEach(() => store.clear());
 
@@ -25,7 +25,7 @@ test("with nothing saved, Copilot's AI is off", () => {
   const s = getSource();
   assert.equal(s.kind, "");
   assert.equal(isSourceReady(s), false);
-  assert.equal(sourceLabel(s), "AI off · choose an AI source in settings");
+  assert.equal(pickerLabel(s, []), "Set up AI");
 });
 
 test("a provider picked from the menu wins over the guess from the key", () => {
@@ -38,7 +38,7 @@ test("a saved GitHub token always reports as retired", () => {
   const s = getSource();
   assert.equal(s.provider, "github-retired");
   assert.equal(isSourceReady(s), false);
-  assert.match(sourceLabel(s), /retired/);
+  assert.equal(pickerLabel(s, []), "Set up AI");
 });
 
 test("saveSource trims values, and an empty value removes the setting", () => {
@@ -67,16 +67,6 @@ test("isSourceReady checks what each kind of source needs", () => {
   assert.equal(ready({ kind: "ollama", ollamaModel: "qwen3" }), true);
   assert.equal(ready({ kind: "agent" }), false);
   assert.equal(ready({ kind: "agent", agent: "claude" }), true);
-});
-
-test("sourceLabel names the source and model in use", () => {
-  const label = (s) => sourceLabel({ apiKey: "k", provider: "", baseUrl: "", model: "", ollamaModel: "", agent: "", agentModel: "", ...s });
-  assert.equal(label({ kind: "key", provider: "openai" }), "OpenAI · gpt-6-luna");
-  assert.equal(label({ kind: "key", provider: "claude", model: "claude-sonnet-5-5" }), "Claude · claude-sonnet-5-5");
-  assert.equal(label({ kind: "key", provider: "custom", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small" }), "api.mistral.ai · mistral-small");
-  assert.equal(label({ kind: "ollama", ollamaModel: "qwen3" }), "Ollama · qwen3");
-  assert.equal(label({ kind: "agent", agent: "codex" }), "Codex (terminal) · default");
-  assert.equal(label({ kind: "agent", agent: "agy", agentModel: "gemini-3.8-flash-low" }), "Antigravity (terminal) · gemini-3.8-flash-low");
 });
 
 test("toRequestSource sends only what the server needs, and never a key to an agent or Ollama", () => {

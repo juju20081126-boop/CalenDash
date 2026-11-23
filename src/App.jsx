@@ -69,7 +69,7 @@ const PAGES = new Set([...NAV.map((n) => n.id), "settings"]);
 const FIXED_PAGES = new Set(["schedule", "copilot"]);
 
 const SHORTCUTS = [
-  { group: "Go to", items: [["1–7", "Overview, Schedule, Tasks, To-dos, Notes, Classes, Copilot"], ["8", "Settings"]] },
+  { group: "Go to", items: [["1–7", "Overview, Schedule, Tasks, To-dos, Notes, Classes, Dash"], ["8", "Settings"]] },
   { group: "Create", items: [["N", "New event, task or to-do"]] },
   { group: "Schedule", items: [["T", "Jump to today"], ["← →", "Previous / next"]] },
   { group: "Other", items: [["F", "Focus timer"], ["D", "Toggle dark mode"], ["?", "Show shortcuts"], ["Esc", "Close"]] },
