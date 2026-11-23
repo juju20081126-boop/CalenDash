@@ -58,3 +58,12 @@ test("empty text gives no blocks", () => {
   assert.deepEqual(parseReply(""), []);
   assert.deepEqual(parseReply("  \n "), []);
 });
+
+test("an unclosed ** or __ stays as typed even when a closed italic follows", () => {
+  assert.deepEqual(parseInline("**Important: you have *two* tasks"), [
+    { text: "**Important: you have " }, { text: "two", italic: true }, { text: " tasks" },
+  ]);
+  assert.deepEqual(parseInline("__Important: you have _two_ tasks"), [
+    { text: "__Important: you have " }, { text: "two", italic: true }, { text: " tasks" },
+  ]);
+});

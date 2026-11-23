@@ -35,7 +35,7 @@ function spanAt(text, i) {
     if (!text.startsWith(marker, i)) continue;
     const italic = key === "italic";
     // A doubled marker that didn't close as bold never opens italic.
-    if (italic && text[i + 1] === marker) continue;
+    if (italic && (text[i + 1] === marker || text[i - 1] === marker)) continue;
     if (italic && i > 0 && WORD.test(text[i - 1])) continue;
     const j = findClose(text, marker, i, italic);
     if (j !== -1) return { span: { text: text.slice(i + marker.length, j), [key]: true }, end: j + marker.length };
