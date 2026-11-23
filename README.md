@@ -14,7 +14,7 @@ and needs no account.
 - **Calendar subscriptions**: paste any calendar's private iCal link (Google, Outlook, Apple, ManageBac…) to see its events, read-only. Refreshes every 30 minutes.
 - **Tasks** grouped by Overdue / Today / This week / Later, with classes and colors
 - **To-dos**, **Notes**, **Classes** and a **Focus timer**
-- **AI assistant (Copilot)**: ask what's due, or say "add a task: physics lab report due Friday". Works with any AI API key, a local Ollama model, or an AI agent you already have installed (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode). Nothing changes until you confirm (see below)
+- **AI assistant (Dash)**: ask what's due, or say "add a task: physics lab report due Friday". Works with any AI API key, a local Ollama model, or an AI agent you already have installed (Claude Code, Codex, Gemini CLI, Antigravity, OpenCode). Nothing changes until you confirm (see below)
 - Light, dark or follow-your-system theme; works on phones and tablets too
 - Keyboard shortcuts: press <kbd>?</kbd> inside the app
 
@@ -143,20 +143,30 @@ address to show which account is connected).
 
 ## AI assistant
 
-The chat bubble in the bottom-right corner opens **Copilot**. Once you choose an AI source it can:
+**Dash** is the AI assistant. It has its own page in the sidebar, and on other pages the chat
+bubble in the bottom-right corner opens it. Both share one conversation, and **New chat** starts
+over. Once you choose an AI source it can:
 
 - answer questions about your tasks, events, to-dos and classes ("what's due this week?")
 - **add, edit, complete and delete** tasks, events and to-dos ("move my study group to 4 PM",
   "tick off pack lab notebook")
 
-**Every change needs your confirm.** Copilot never edits anything on its own. It shows a card that
+**Every change needs your confirm.** Dash never edits anything on its own. It shows a card that
 lists exactly what will change, for example *Add task "Physics lab report", due Fri, Oct 16 at
 11:59 PM*, with **Confirm** and **Cancel** buttons. Nothing is saved until you click Confirm, and
 Cancel leaves everything as it was. Deletes get a red warning icon.
 
 ### Choosing an AI source
 
-Click the chat bubble, then the ⚙ gear in the chat's header, and pick one:
+The model button is in the message box, at the bottom left next to the send button. It shows the
+model in use (for example **Haiku**), or the AI's name when it uses its default model (for
+example **Claude Code**). Until you set up an AI it says **Set up AI**, and clicking it opens
+**Dash's AI settings** right away.
+
+Once an AI is set up, the button opens a menu: the AI's name at the top, then its models, then
+**Switch AI…**. For Claude Code the models are Default, Fable, Opus, Sonnet and Haiku. For
+Ollama they are your installed models that can use tools. An API key has just the model in use.
+Pick a model to use it. **Switch AI…** opens **Dash's AI settings**, where you pick one:
 
 - **API key**: paste a key from any AI provider. CalenDash recognizes OpenAI (`sk-…`),
   Claude (`sk-ant-…`), Gemini (`AIza…`), OpenRouter (`sk-or-…`), Groq (`gsk_…`) and xAI
@@ -174,8 +184,8 @@ Click the chat bubble, then the ⚙ gear in the chat's header, and pick one:
   still read files on your computer but can't change them. Each message starts the program,
   so answers take a little longer.
 
-Click **Save**. The header shows which AI and model are in use. **Turn off** goes back to local
-mode, where Copilot only answers a few fixed questions and can't change anything.
+Click **Save**. The model button shows which AI or model is in use. **Turn off** goes back to local
+mode, where Dash only answers a few fixed questions and can't change anything.
 
 GitHub Models was retired by GitHub on July 30, 2026, so GitHub tokens no longer work.
 
@@ -207,7 +217,7 @@ Nothing else is sent, and nothing goes through any CalenDash server.
 ```
 server/icsProxy.js     local relay that downloads calendar feeds (dev + preview server)
 server/google.js       Google sign-in (OAuth + PKCE) and Calendar API calls; token stays on disk locally
-server/ai.js           Copilot's AI relay: API keys, a local Ollama, or an installed agent CLI
+server/ai.js           Dash's AI relay: API keys, a local Ollama, or an installed agent CLI
 server/ai/             providers and request formats, Ollama detection, agent finder and runner
 src/utils/googleSync.js  two-way sync: mapping and merging local <-> Google events
 src/utils/chatEngine.js  AI assistant: builds the request, turns tool calls into proposals
