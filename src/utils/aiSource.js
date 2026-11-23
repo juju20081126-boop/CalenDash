@@ -106,3 +106,45 @@ export function fromRelayToolCalls(toolCalls) {
 export function chatTimeoutMs(source) {
   return source.kind === "agent" ? 190000 : 70000;
 }
+
+/** The AI's name for the top line of the model menu, e.g. "Claude Code". */
+export function sourceName(s) {
+  if (!isSourceReady(s)) return "";
+  if (s.kind === "ollama") return "Ollama";
+  if (s.kind === "agent") return AGENT_LABELS[s.agent] || s.agent;
+  const provider = getProvider(s.provider);
+  return provider.id === "custom" ? hostOf(s.baseUrl) : provider.label;
+}
+
+/** The model in use: the agent's or Ollama's saved model, or the API key's model or its default. */
+function currentModelId(s) {
+  if (s.kind === "agent") return s.agentModel;
+  if (s.kind === "ollama") return s.ollamaModel;
+  return s.model || getProvider(s.provider).defaultModel;
+}
+
+/** The text on the model picker's button. */
+export function pickerLabel(s, models) {
+  if (!isSourceReady(s)) return "Set up AI";
+  const id = currentModelId(s);
+  if (s.kind === "agent" && !id) return AGENT_LABELS[s.agent] || s.agent;
+  const listed = models.find((m) => m.id === id);
+  return listed ? listed.label : id;
+}
+
+/** The rows in the model menu. Agents start with "Default" (an empty id). */
+export function modelChoices(s, models) {
+  if (!isSourceReady(s)) return [];
+  const id = currentModelId(s);
+  const rows = s.kind === "key" ? [] : [...models];
+  if (s.kind === "agent") rows.unshift({ id: "", label: "Default" });
+  if (s.kind === "key" || (id && !models.some((m) => m.id === id))) rows.push({ id, label: id });
+  return rows;
+}
+
+/** Saves the model for the agent or Ollama in use, and returns the saved source. */
+export function saveModel(s, id) {
+  if (s.kind === "agent") saveSource({ agentModel: id });
+  if (s.kind === "ollama") saveSource({ ollamaModel: id });
+  return getSource();
+}
