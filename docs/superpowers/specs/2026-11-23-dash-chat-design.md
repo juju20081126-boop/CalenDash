@@ -1,7 +1,7 @@
 # Dash: a Claude-style chat and a new name for Copilot — Design
 
 **Date:** 2026-11-23
-**Status:** Draft for Justin's review
+**Status:** Approved by Justin on 2026-11-23
 **Branch:** `claude/dash-chat-redesign`, stacked on PR #3 (`copilot-class-tools`)
 
 ## Why
