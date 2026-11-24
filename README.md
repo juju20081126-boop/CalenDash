@@ -159,9 +159,9 @@ Cancel leaves everything as it was. Deletes get a red warning icon.
 ### Choosing an AI source
 
 The model button is in the message box, at the bottom right, just left of the send button. It shows
-the model in use (for example **Haiku**), or the AI's name when it uses its default model (for
-example **Claude Code**). Until you set up an AI it says **Set up AI**, and clicking it opens
-**Dash's AI settings** right away.
+the model in use (for example **Haiku**), or, for an agent program on its default model, the
+program's name (for example **Claude Code**). Until you set up an AI it says **Set up AI**, and
+clicking it opens **Dash's AI settings** right away.
 
 Once an AI is set up, the button opens a menu: the AI's name at the top, then its models, then
 **Switch AI…**. For Claude Code the models are Default, Fable, Opus, Sonnet and Haiku. For
