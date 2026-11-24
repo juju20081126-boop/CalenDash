@@ -174,7 +174,9 @@ function Shell({ theme }) {
         else if (menuOpen) setMenuOpen(false);
         return;
       }
-      if (typing || overlayOpen) return;
+      // Modal marks the page while any dialog is open, so dialogs App doesn't track
+      // (like Dash's AI settings) block the shortcuts too.
+      if (typing || overlayOpen || document.documentElement.hasAttribute("data-recessed")) return;
 
       if (e.key === "?") { setShowShortcuts(true); return; }
       const k = e.key.toLowerCase();
