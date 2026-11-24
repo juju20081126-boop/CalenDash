@@ -8,7 +8,7 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
 };
 
-const { getSource, saveSource, clearSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs, sourceName, pickerLabel, modelChoices, saveModel } = await import("../src/utils/aiSource.js");
+const { getSource, saveSource, clearSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs, sourceName, pickerLabel, modelChoices, isModelInUse, saveModel } = await import("../src/utils/aiSource.js");
 
 beforeEach(() => store.clear());
 
@@ -127,6 +127,18 @@ test("Ollama lists its models, and an API key lists only the model in use", () =
   assert.deepEqual(modelChoices(S({ kind: "ollama", ollamaModel: "gone" }), OLLAMA), [...OLLAMA, { id: "gone", label: "gone" }]);
   assert.deepEqual(modelChoices(S({ kind: "key", apiKey: "sk-1", provider: "openai" }), []), [{ id: "gpt-6-luna", label: "gpt-6-luna" }]);
   assert.deepEqual(modelChoices(S({}), []), []);
+});
+
+test("the menu ticks the model in use: Default, a listed model, or a saved one that isn't listed", () => {
+  const ticked = (s, models) => modelChoices(s, models).filter((row) => isModelInUse(s, row.id)).map((row) => row.id);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude" }), CLAUDE), [""]);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), CLAUDE), ["haiku"]);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), []), ["haiku"]); // list still loading
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "claude-opus-5-5" }), CLAUDE), ["claude-opus-5-5"]);
+  assert.deepEqual(ticked(S({ kind: "ollama", ollamaModel: "qwen3" }), OLLAMA), ["qwen3"]);
+  assert.deepEqual(ticked(S({ kind: "ollama", ollamaModel: "gone" }), OLLAMA), ["gone"]);
+  assert.deepEqual(ticked(S({ kind: "key", apiKey: "sk-1", provider: "openai" }), []), ["gpt-6-luna"]);
+  assert.equal(isModelInUse(S({}), ""), false);
 });
 
 test("picking a model saves it for the AI in use", () => {

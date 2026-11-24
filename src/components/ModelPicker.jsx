@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuChevronDown, LuCheck } from "react-icons/lu";
-import { isSourceReady, sourceName, pickerLabel, modelChoices } from "../utils/aiSource.js";
+import { isSourceReady, sourceName, pickerLabel, modelChoices, isModelInUse } from "../utils/aiSource.js";
 import { SPRING_SNAPPY } from "../utils/motion.js";
 
 async function getJson(path) {
@@ -30,13 +30,6 @@ function fetchModels(kind, agent) {
 /** The menu's rows (the model rows and "Switch AI…"), top to bottom. */
 function menuItems(menu) {
   return Array.from(menu?.querySelectorAll("[role^='menuitem']") || []);
-}
-
-/** Is this row the model in use? An API key has just the one row. */
-function isInUse(source, row) {
-  if (source.kind === "agent") return row.id === source.agentModel;
-  if (source.kind === "ollama") return row.id === source.ollamaModel;
-  return true;
 }
 
 /**
@@ -163,7 +156,7 @@ export default function ModelPicker({ source, onPick, onOpenSettings }) {
           >
             <div className="model-menu-title" aria-hidden="true">{sourceName(source)}</div>
             {rows.map((row) => {
-              const picked = isInUse(source, row);
+              const picked = isModelInUse(source, row.id);
               return (
                 <button
                   key={row.id || "default"}

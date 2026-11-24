@@ -131,6 +131,11 @@ export function modelChoices(s, models) {
   return rows;
 }
 
+/** Is the menu row with this id the model in use? An agent's Default row has the id "". */
+export function isModelInUse(s, id) {
+  return isSourceReady(s) && id === currentModelId(s);
+}
+
 /** Saves the model for the agent or Ollama in use, and returns the saved source. */
 export function saveModel(s, id) {
   if (s.kind === "agent") saveSource({ agentModel: id });
