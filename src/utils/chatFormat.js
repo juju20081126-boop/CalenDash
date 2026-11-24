@@ -4,20 +4,36 @@
 
 const WORD = /[\p{L}\p{N}]/u;
 
-// Longest markers first, so ** is tried before *.
+// Longest markers first, so ** is tried before *. ***x*** (bold italic) shows as bold.
 const MARKS = [
+  { marker: "***", key: "bold" },
   { marker: "**", key: "bold" },
   { marker: "__", key: "bold" },
   { marker: "*", key: "italic" },
   { marker: "_", key: "italic" },
 ];
 
-/** Where the marker opened at `from` closes, or -1. The text inside can't start or end with a space. */
-function findClose(text, marker, from, italic) {
+/**
+ * For each index in the line, the first index from there on that isn't * or _.
+ * Worked out once per line, so a long run of them stays quick.
+ */
+function nextOther(text) {
+  const next = [];
+  next[text.length] = text.length;
+  for (let k = text.length - 1; k >= 0; k--) next[k] = text[k] === "*" || text[k] === "_" ? next[k + 1] : k;
+  return next;
+}
+
+/**
+ * Where the marker opened at `from` closes, or -1. The text inside can't start or end
+ * with a space, or be only * and _, so the close comes after the first character that
+ * isn't one of them (and a run like "_____" stays as typed).
+ */
+function findClose(text, marker, from, italic, next) {
   const start = from + marker.length;
-  for (let j = text.indexOf(marker, start); j !== -1; j = text.indexOf(marker, j + 1)) {
+  for (let j = text.indexOf(marker, next[start] + 1); j !== -1; j = text.indexOf(marker, j + 1)) {
     const inner = text.slice(start, j);
-    if (!inner || inner !== inner.trim()) continue;
+    if (inner !== inner.trim()) continue;
     // Italic markers inside a word are just characters, as in snake_case_name.
     if (italic && WORD.test(text[j + marker.length] || "")) continue;
     return j;
@@ -26,7 +42,7 @@ function findClose(text, marker, from, italic) {
 }
 
 /** The span that starts at `i`, with the index after it, or null if nothing starts there. */
-function spanAt(text, i) {
+function spanAt(text, i, next) {
   if (text[i] === "`") {
     const j = text.indexOf("`", i + 1);
     return j > i + 1 ? { span: { text: text.slice(i + 1, j), code: true }, end: j + 1 } : null;
@@ -37,7 +53,7 @@ function spanAt(text, i) {
     // A doubled marker that didn't close as bold never opens italic.
     if (italic && (text[i + 1] === marker || text[i - 1] === marker)) continue;
     if (italic && i > 0 && WORD.test(text[i - 1])) continue;
-    const j = findClose(text, marker, i, italic);
+    const j = findClose(text, marker, i, italic, next);
     if (j !== -1) return { span: { text: text.slice(i + marker.length, j), [key]: true }, end: j + marker.length };
   }
   return null;
@@ -45,11 +61,12 @@ function spanAt(text, i) {
 
 /** One line of text as spans: plain, bold, italic or code. Adjacent plain text is one span. */
 export function parseInline(text) {
+  const next = nextOther(text);
   const spans = [];
   let plain = "";
   let i = 0;
   while (i < text.length) {
-    const hit = spanAt(text, i);
+    const hit = spanAt(text, i, next);
     if (!hit) {
       plain += text[i++];
       continue;

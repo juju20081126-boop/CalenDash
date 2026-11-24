@@ -67,3 +67,25 @@ test("an unclosed ** or __ stays as typed even when a closed italic follows", ()
     { text: "__Important: you have " }, { text: "two", italic: true }, { text: " tasks" },
   ]);
 });
+
+test("runs of * or _ stay as typed", () => {
+  assert.deepEqual(parseInline("Name: _____"), [{ text: "Name: _____" }]);
+  assert.deepEqual(parseInline("Rated *****"), [{ text: "Rated *****" }]);
+  assert.deepEqual(parseInline("********"), [{ text: "********" }]);
+});
+
+test("***bold italic*** is bold, with no * left over", () => {
+  assert.deepEqual(parseInline("***bold italic***"), [{ text: "bold italic", bold: true }]);
+  assert.deepEqual(parseInline("Due ***Friday***!"), [{ text: "Due " }, { text: "Friday", bold: true }, { text: "!" }]);
+});
+
+test("an empty code block is still a code block", () => {
+  assert.deepEqual(parseReply("```\n```"), [{ type: "code", text: "" }]);
+});
+
+test("a blank line between numbered items makes two lists that keep their numbers", () => {
+  assert.deepEqual(parseReply("1. Read\n\n2. Write"), [
+    { type: "list", ordered: true, start: 1, items: [[{ text: "Read" }]] },
+    { type: "list", ordered: true, start: 2, items: [[{ text: "Write" }]] },
+  ]);
+});
