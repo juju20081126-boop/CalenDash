@@ -273,8 +273,11 @@
   bottom: calc(100% + 8px);
   z-index: 10;
   min-width: 220px;
-  max-width: min(320px, calc(100vw - 48px));
-  max-height: 300px;
+  /* The bubble cuts off anything outside it. Its model button sits about 64px in from its
+     right edge, and on a phone it's 24px narrower than the window. On a short window its
+     top is 24px down and the menu ends about 190px above the bottom: this leaves 8px. */
+  max-width: min(300px, calc(100vw - 110px));
+  max-height: min(300px, calc(100dvh - 226px));
   overflow-y: auto;
   scrollbar-width: thin;
   padding: 6px;
