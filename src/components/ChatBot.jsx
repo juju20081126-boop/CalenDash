@@ -128,6 +128,8 @@ export default function ChatBot({ onPage = false, slot = null }) {
   }, [messages, typing, shown, slot]);
 
   const msgId = useRef(0);
+  // Goes up with each New chat, so a reply that was still on its way to the old chat is dropped.
+  const chatId = useRef(0);
   const addMessage = (msg) => {
     const id = ++msgId.current;
     setMessages((prev) => [...prev, { ...msg, id }]);
@@ -143,9 +145,11 @@ export default function ChatBot({ onPage = false, slot = null }) {
     const nextMessages = [...messages, { role: "user", text: q }];
     addMessage({ role: "user", text: q });
     setTyping(true);
+    const chat = chatId.current;
 
     if (aiMode) {
       const result = await askAI(nextMessages, store);
+      if (chatId.current !== chat) return;
       setTyping(false);
       if (result?.error) {
         addMessage({ role: "assistant", text: result.error, error: true });
@@ -160,6 +164,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
       }
     } else {
       setTimeout(() => {
+        if (chatId.current !== chat) return;
         setTyping(false);
         const result = processQuery(q, store);
         addMessage({ role: "assistant", text: result.message });
@@ -182,15 +187,33 @@ export default function ChatBot({ onPage = false, slot = null }) {
     addMessage({ role: "assistant", text: "Okay, I didn't change anything.", historyText: "The user cancelled. Nothing was changed." });
   };
 
+  // The form in the dialog takes the focus when it opens; closing gives it back to
+  // where it was (usually the model button).
+  const settingsFrom = useRef(null);
+  const openSettings = () => {
+    settingsFrom.current = document.activeElement;
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    const from = settingsFrom.current;
+    settingsFrom.current = null;
+    // Wait a frame so clicking the backdrop doesn't blur focus back off the button.
+    requestAnimationFrame(() => from?.focus?.());
+  };
+
   // Saving or turning the AI off: pick up the new settings and close the dialog.
   const settingsDone = () => {
     setSource(getSource());
-    setSettingsOpen(false);
+    closeSettings();
   };
 
-  // The button goes away with the messages, so the message box takes the focus.
+  // Starts over at once, even while Dash is thinking. The button goes away with the
+  // messages, so the message box takes the focus.
   const newChat = () => {
+    chatId.current++;
     setMessages([]);
+    setTyping(false);
     inputRef.current?.focus();
   };
 
@@ -251,7 +274,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
           inputRef={inputRef}
           source={source}
           onPickModel={(id) => setSource(saveModel(source, id))}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
         />
         {empty && !typing && (
           <div className="chat-chips" role="group" aria-label="Suggested questions">
@@ -308,7 +331,7 @@ export default function ChatBot({ onPage = false, slot = null }) {
       {onPage ? page : bubble}
       {/* Outside the panel, so it opens the same from the page and the bubble. The form
           mounts each time it opens, so it starts from the model picked since. */}
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Dash's AI settings">
+      <Modal open={settingsOpen} onClose={closeSettings} title="Dash's AI settings">
         <AiSourceSettings source={source} onSaved={settingsDone} onRemoved={settingsDone} />
       </Modal>
     </>

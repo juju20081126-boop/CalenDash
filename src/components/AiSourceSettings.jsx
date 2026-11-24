@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuKeyRound, LuCpu, LuGlobe, LuRefreshCw, LuTerminal, LuHardDrive } from "react-icons/lu";
 import { Button, Segmented } from "./ui.jsx";
 import { saveSource, clearSource, getSource } from "../utils/aiSource.js";
@@ -19,8 +19,15 @@ async function getJson(path) {
  * agent CLI installed on this computer. Calls onSaved(source) / onRemoved().
  */
 export default function AiSourceSettings({ source, onSaved, onRemoved }) {
+  const rootRef = useRef(null);
   const [kind, setKind] = useState(source.kind || "key");
   const [error, setError] = useState("");
+
+  // The dialog doesn't move focus itself, so the form takes it when it opens, on the
+  // source in use. Otherwise keys still go to the button behind the dialog.
+  useEffect(() => {
+    rootRef.current?.querySelector("[aria-selected='true']")?.focus();
+  }, []);
 
   // API key
   const [apiKey, setApiKey] = useState(source.apiKey);
@@ -104,7 +111,7 @@ export default function AiSourceSettings({ source, onSaved, onRemoved }) {
   };
 
   return (
-    <div className="chat-settings-inner">
+    <div className="chat-settings-inner" ref={rootRef}>
       <Segmented size="sm" label="AI source" options={KINDS} value={kind} onChange={(k) => { setKind(k); setError(""); }} />
 
       {kind === "key" && (
