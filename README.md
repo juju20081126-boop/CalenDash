@@ -4,6 +4,7 @@ A calm, local-first planner for your schedule, tasks and to-dos. It brings in yo
 **Google Calendar, Outlook and Apple Calendar** events, runs on your own computer,
 and needs no account.
 
+
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 ## Features
