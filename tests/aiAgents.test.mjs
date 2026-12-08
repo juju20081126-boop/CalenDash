@@ -347,6 +347,34 @@ test("a warm agent that already exited is replaced by a fresh one", async () => 
   }
 });
 
+test("Claude Code started ahead of time still answers a message sent after its 3-second stdin wait", async () => {
+  // The real Claude Code entry, run against a fake that treats stdin the way Claude Code does, but gives up
+  // after 300 ms instead of 3 s and is still running for a while afterwards. A message that reached a warm
+  // process in that gap failed with 502 "Input must be provided either through stdin or as a prompt argument".
+  setMode("json");
+  process.env.FAKE_AGENT_STDIN_WAIT_MS = "300";
+  process.env.FAKE_AGENT_LINGER_MS = "3000";
+  const claude = AGENTS.find((a) => a.id === "claude");
+  const fakeClaude = { ...claude, program: "fake-agent", buildRun: fakeAdapter.buildRun };
+  try {
+    await withRelay({ agents: [fakeClaude] }, async (base) => {
+      await call(base, "/warm", { agent: "claude", model: "m1", toolNames });
+      await pause(1000); // the user is still typing when the agent's stdin wait is over
+      const sentAt = Date.now();
+      const res = await call(base, "/chat", {
+        source: { kind: "agent", agent: "claude", model: "m1" }, system: "s", messages: [{ role: "user", content: "add Lab" }], tools: TOOLS,
+      });
+      const body = await res.json();
+      assert.equal(res.status, 200, body.error);
+      assert.equal(body.text, "Added.");
+      assert.ok(readRecord().startedAt < sentAt - 500, "the process started in advance answered");
+    });
+  } finally {
+    delete process.env.FAKE_AGENT_STDIN_WAIT_MS;
+    delete process.env.FAKE_AGENT_LINGER_MS;
+  }
+});
+
 test("an idle warm agent is stopped, and dispose stops it too", async () => {
   setMode("json");
   const pidFile = path.join(os.tmpdir(), `calendash-fake-pids-${process.pid}-${Date.now()}`);

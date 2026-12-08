@@ -247,6 +247,9 @@ export const AGENTS = [
     label: AGENT_LABELS.claude,
     program: "claude",
     readOnlyNote: false, // --tools "" switches every tool off
+    // Claude Code stops waiting for stdin when nothing arrives within 3 s of starting (2.1.300 to at least
+    // 2.1.316), which broke processes started ahead of time. Any first input cancels that limit.
+    stdinAtStart: "\n",
     listModels: async () => [
       { id: "fable", label: "Fable" }, { id: "opus", label: "Opus" },
       { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" },

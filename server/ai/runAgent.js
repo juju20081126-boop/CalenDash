@@ -3,7 +3,8 @@
  * limit, and the whole process tree killed on timeout or cancel.
  *
  * startAgent() launches the program now and takes the prompt later, so an
- * agent can finish loading while the user is still typing.
+ * agent can finish loading while the user is still typing. stdinAtStart is
+ * written at once, for agents that stop waiting for stdin if nothing comes soon.
  */
 import { spawn } from "node:child_process";
 
@@ -27,7 +28,7 @@ function killTree(child) {
  * Launches the agent and returns { alive, kill(), send(stdin, { timeoutMs, signal }) }.
  * send() resolves { code, stdout, stderr, timedOut, aborted, spawnError } and never rejects.
  */
-export function startAgent({ command, args = [], cwd, env = process.env }) {
+export function startAgent({ command, args = [], cwd, env = process.env, stdinAtStart = "" }) {
   let stdout = "";
   let stderr = "";
   let exited = false;
@@ -51,6 +52,7 @@ export function startAgent({ command, args = [], cwd, env = process.env }) {
   child.stdout.on("data", (d) => { if (stdout.length < MAX_OUTPUT) stdout += d; });
   child.stderr.on("data", (d) => { if (stderr.length < MAX_OUTPUT) stderr += d; });
   child.stdin.on("error", () => {}); // the agent may exit before reading everything
+  if (stdinAtStart) child.stdin.write(stdinAtStart);
 
   return {
     get alive() {

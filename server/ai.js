@@ -240,7 +240,9 @@ export function createAiHandler(options = {}) {
     // Fast mode (low thinking effort, Claude Code without the user's plugins/hooks): on the same 5-question
     // test it kept 5/5 accuracy for Claude Code, Codex and Antigravity and was 1-6.5x faster (2026-10-15).
     const { args, outputFile } = agent.buildRun({ model, schemaPath, schemaJson: JSON.stringify(schema), cwd, fast: true });
-    const proc = startAgent({ command: program.command, args: [...program.prefixArgs, ...args], cwd, env: agentEnv({ command: program.command }) });
+    const proc = startAgent({
+      command: program.command, args: [...program.prefixArgs, ...args], cwd, env: agentEnv({ command: program.command }), stdinAtStart: agent.stdinAtStart,
+    });
     return { cwd, outputFile, proc };
   }
 
