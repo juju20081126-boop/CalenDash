@@ -6,6 +6,7 @@ import { parseIcs, normalizeFeedUrl } from "../utils/ics.js";
 import { isTaskDone, isTaskOverdue } from "../utils/events.js";
 import { findImported, withoutImported } from "../utils/legacyImport.js";
 import { needsPush, toGoogle, reconcile, syncWindow, findByUid } from "../utils/googleSync.js";
+import { backupFileName } from "../utils/backup.js";
 
 const STORAGE_KEY = "calendash-data";
 const SYNC_KEY = "calendash-sync";
@@ -725,7 +726,7 @@ export function DataProvider({ children }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `calendash-backup-${new Date().toISOString().split("T")[0]}.json`;
+    a.download = backupFileName();
     a.click();
     URL.revokeObjectURL(url);
   }, [data]);
