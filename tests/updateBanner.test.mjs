@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isNewerVersion, TERMS_VERSION } from "../src/utils/version.js";
 
-test("TERMS_VERSION is set to 2026-10-15", () => {
-  assert.equal(TERMS_VERSION, "2026-10-15");
+test("TERMS_VERSION is set to 2026-11-02", () => {
+  assert.equal(TERMS_VERSION, "2026-11-02");
 });
 
 test("isNewerVersion correctly compares semantic versions with optional v prefix", () => {

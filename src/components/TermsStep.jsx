@@ -18,7 +18,7 @@ const SUMMARY_POINTS = [
   },
   {
     title: "License & Liability:",
-    body: "Distributed under the open-source MIT License without warranties. You maintain ownership and responsibility for your data.",
+    body: "Free to use, with all rights reserved, and provided without warranties. You maintain ownership and responsibility for your data.",
   },
 ];
 

@@ -1,7 +1,7 @@
 /**
  * Version and Terms utility helpers.
  */
-export const TERMS_VERSION = "2026-10-15";
+export const TERMS_VERSION = "2026-11-02";
 export const TERMS_KEY = "calendash-terms-accepted";
 
 /**
