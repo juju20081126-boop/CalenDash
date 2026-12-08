@@ -35,13 +35,13 @@ CalenDash is a free, local-first academic planner, calendar, and task manager. I
 - Your OAuth authorization and tokens are saved strictly on your local machine and are never transmitted to any third party. The desktop app saves them as `google-token.json` in its app-data folder (`%APPDATA%\calendash` on Windows, `~/Library/Application Support/calendash` on macOS). When you run CalenDash from source, they are saved in `.calendash/google-token.json` within the project folder.
 - Use of Google Calendar integration is subject to [Google's Terms of Service](https://policies.google.com/terms) and [Google's Privacy Policy](https://policies.google.com/privacy).
 
-### 3.3. AI Assistant (Copilot)
-- The AI Copilot is entirely optional and stays off until you choose an AI source.
+### 3.3. AI Assistant (Dash)
+- Dash is entirely optional and stays off until you choose an AI source.
 - **AI Sources:** You can use your own API key from an AI provider (such as OpenAI, Anthropic, Google, OpenRouter, Groq, xAI, or any OpenAI-compatible service), a local AI model running on your computer (Ollama), or an AI agent program already installed on your computer (Claude Code, Codex, Gemini CLI, Antigravity or OpenCode).
 - **Your API Key:** If you use an API key, it is stored locally on your device with your other planner data (see Section 2). It goes only to CalenDash's local server on your computer and, from there, to the provider you chose. The local server never writes it to a file or logs it.
-- **Data Transmission:** When you send a prompt to the AI Copilot, your prompt along with a snapshot of your relevant planner context (upcoming events, active tasks, to-dos, class schedule) is passed by CalenDash's local server on your computer to the AI source you chose: the provider's servers for an API key, or the program on your computer for a local model or an agent program (which may contact its own service under your own account and terms). No CalenDash-operated server is involved.
+- **Data Transmission:** When you send a prompt to Dash, your prompt along with a snapshot of your relevant planner context (upcoming events, active tasks, to-dos, class schedule) is passed by CalenDash's local server on your computer to the AI source you chose: the provider's servers for an API key, or the program on your computer for a local model or an agent program (which may contact its own service under your own account and terms). No CalenDash-operated server is involved.
 - **Agent Programs:** When you use an agent program, CalenDash runs it in that program's read-only mode, in a new temporary folder that holds none of your files and is deleted afterwards. Some agent programs can still read files on your computer in that mode, but they are not allowed to change them.
-- **Human-in-the-Loop Confirmation:** Copilot will **never** modify, create, complete, or delete your events, tasks, or to-dos without your explicit confirmation. You must review and click "Confirm" on any proposed changes.
+- **Human-in-the-Loop Confirmation:** Dash will **never** modify, create, complete, or delete your events, tasks, or to-dos without your explicit confirmation. You must review and click "Confirm" on any proposed changes.
 - Use of AI features is governed by the respective terms of the AI provider or program you select (e.g., [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/)).
 
 ---

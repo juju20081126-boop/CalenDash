@@ -13,7 +13,7 @@ const SUMMARY_POINTS = [
     body: "Calendar feeds (Google, Apple, Outlook) and OAuth tokens stay strictly on your local machine.",
   },
   {
-    title: "Optional AI Copilot:",
+    title: "Optional AI Assistant (Dash):",
     body: "Uses your own AI (an API key, a local model, or an AI tool on your computer). No calendar changes are ever made without your explicit confirmation.",
   },
   {
