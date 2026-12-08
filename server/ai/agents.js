@@ -247,6 +247,9 @@ export const AGENTS = [
     label: AGENT_LABELS.claude,
     program: "claude",
     readOnlyNote: false, // --tools "" switches every tool off
+    // Claude Code stops waiting for stdin when nothing arrives within 3 s of starting (2.1.300 to at least
+    // 2.1.316), which broke processes started ahead of time. Any first input cancels that limit.
+    stdinAtStart: "\n",
     listModels: fixed(["fable", "opus", "sonnet", "haiku"]),
     // fast: low thinking effort, and --safe-mode skips the user's plugins, hooks, MCP servers and CLAUDE.md
     // (--bare would be quicker still, but it ignores the user's Claude sign-in).
