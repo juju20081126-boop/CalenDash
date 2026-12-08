@@ -45,7 +45,7 @@ function describeTool(t) {
 }
 
 export function buildAgentPrompt({ system, messages, tools }) {
-  const conversation = messages.map((m) => `${m.role === "assistant" ? "Copilot" : "User"}: ${m.content}`).join("\n\n");
+  const conversation = messages.map((m) => `${m.role === "assistant" ? "Dash" : "User"}: ${m.content}`).join("\n\n");
   return `${system}
 
 Actions you can propose (each one only happens after the user confirms it in CalenDash):
@@ -250,7 +250,10 @@ export const AGENTS = [
     // Claude Code stops waiting for stdin when nothing arrives within 3 s of starting (2.1.300 to at least
     // 2.1.316), which broke processes started ahead of time. Any first input cancels that limit.
     stdinAtStart: "\n",
-    listModels: fixed(["fable", "opus", "sonnet", "haiku"]),
+    listModels: async () => [
+      { id: "fable", label: "Fable" }, { id: "opus", label: "Opus" },
+      { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" },
+    ],
     // fast: low thinking effort, and --safe-mode skips the user's plugins, hooks, MCP servers and CLAUDE.md
     // (--bare would be quicker still, but it ignores the user's Claude sign-in).
     buildRun: ({ model, schemaJson, fast }) => ({

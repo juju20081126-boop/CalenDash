@@ -65,3 +65,17 @@ test("Copilot is told it can set up classes and should suggest them from titles 
   assert.match(prompt, /turn subscribed items into tasks with add_task/);
   assert.match(prompt, /say what you'll do once they confirm, never that it's done/);
 });
+
+test("the AI is told it is Dash", async () => {
+  const { buildSystemPrompt } = await import("../src/utils/chatEngine.js");
+  const prompt = buildSystemPrompt(buildContext(base, NOW), NOW);
+  assert.ok(prompt.startsWith("You are Dash, the assistant inside Justin's CalenDash planner."));
+  assert.doesNotMatch(prompt, /Copilot/);
+});
+
+test("the AI may use bold and dash lists, but no headings, tables or code blocks", async () => {
+  const { buildSystemPrompt } = await import("../src/utils/chatEngine.js");
+  const prompt = buildSystemPrompt(buildContext(base, NOW), NOW);
+  assert.match(prompt, /- Be concise\. You can use \*\*bold\*\* for key words and "-" lists\. No headings, tables or code blocks\./);
+  assert.doesNotMatch(prompt, /No markdown/);
+});

@@ -143,7 +143,7 @@ export function createAiHandler(options = {}) {
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) throw new HttpError(502, `That API key was rejected by ${label}.`);
       if (res.status === 404 || /model/i.test(text)) {
-        throw new HttpError(502, `The model "${model}" isn't available with this key. Change it in Copilot settings.`);
+        throw new HttpError(502, `The model "${model}" isn't available with this key. Change it in Dash's AI settings.`);
       }
       throw new HttpError(502, `${label} error ${res.status}: ${text.slice(0, 120)}`);
     }
@@ -157,9 +157,9 @@ export function createAiHandler(options = {}) {
   async function chatWithKey(source, chat) {
     if (source.provider === GITHUB_RETIRED) throw new HttpError(410, GITHUB_RETIRED_MESSAGE);
     const provider = getProvider(source.provider);
-    if (!provider) throw new HttpError(400, "Choose an AI provider in Copilot settings.");
+    if (!provider) throw new HttpError(400, "Choose an AI provider in Dash's AI settings.");
     const apiKey = String(source.apiKey || "").trim();
-    if (!apiKey) throw new HttpError(400, "Add an API key in Copilot settings.");
+    if (!apiKey) throw new HttpError(400, "Add an API key in Dash's AI settings.");
     let baseUrl = baseUrls[provider.id] || provider.baseUrl;
     let label = provider.label;
     if (provider.id === "custom") {
@@ -167,13 +167,13 @@ export function createAiHandler(options = {}) {
       label = new URL(baseUrl).host;
     }
     const model = String(source.model || "").trim() || provider.defaultModel;
-    if (!model) throw new HttpError(400, "Enter a model name for this provider in Copilot settings.");
+    if (!model) throw new HttpError(400, "Enter a model name for this provider in Dash's AI settings.");
     return callApi({ format: provider.format, baseUrl, apiKey, model, label, chat });
   }
 
   async function chatWithOllama(source, chat) {
     const model = String(source.model || "").trim();
-    if (!model) throw new HttpError(400, "Choose an Ollama model in Copilot settings.");
+    if (!model) throw new HttpError(400, "Choose an Ollama model in Dash's AI settings.");
     return callApi({
       format: "chat", baseUrl: `${ollamaUrl}/v1`, apiKey: "", model, label: "Ollama", chat,
       unreachable: "Ollama isn't running. Start it, then try again.",
@@ -184,7 +184,7 @@ export function createAiHandler(options = {}) {
 
   function installedAgent(id) {
     const agent = agents.find((a) => a.id === id);
-    if (!agent) throw new HttpError(400, "Choose an agent in Copilot settings.");
+    if (!agent) throw new HttpError(400, "Choose an agent in Dash's AI settings.");
     const program = find(agent.program);
     if (!program) throw new HttpError(400, `${agent.label} isn't installed on this computer.`);
     return { agent, program };
@@ -385,14 +385,14 @@ export function createAiHandler(options = {}) {
       if (source.kind === "key") return send(res, 200, await chatWithKey(source, chat));
       if (source.kind === "ollama") return send(res, 200, await chatWithOllama(source, chat));
       if (source.kind === "agent") return send(res, 200, await chatWithAgent(source, chat, res));
-      throw new HttpError(400, "Choose an AI source in Copilot settings.");
+      throw new HttpError(400, "Choose an AI source in Dash's AI settings.");
     }
 
     throw new HttpError(404, "Not found.");
   }
 
   const handler = (req, res) => {
-    route(req, res).catch((err) => send(res, err.status || 500, { error: err.status ? err.message : "Unexpected error in Copilot." }));
+    route(req, res).catch((err) => send(res, err.status || 500, { error: err.status ? err.message : "Unexpected error in Dash." }));
   };
   /** Stops any warm agent; call when the server closes. */
   handler.dispose = dispose;

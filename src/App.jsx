@@ -71,7 +71,7 @@ const PAGES = new Set([...NAV.map((n) => n.id), "settings"]);
 const FIXED_PAGES = new Set(["schedule", "copilot"]);
 
 const SHORTCUTS = [
-  { group: "Go to", items: [["1–7", "Overview, Schedule, Tasks, To-dos, Notes, Classes, Copilot"], ["8", "Settings"]] },
+  { group: "Go to", items: [["1–7", "Overview, Schedule, Tasks, To-dos, Notes, Classes, Dash"], ["8", "Settings"]] },
   { group: "Create", items: [["N", "New event, task or to-do"]] },
   { group: "Schedule", items: [["T", "Jump to today"], ["← →", "Previous / next"]] },
   { group: "Other", items: [["F", "Focus timer"], ["D", "Toggle dark mode"], ["?", "Show shortcuts"], ["Esc", "Close"]] },
@@ -191,7 +191,9 @@ function Shell({ theme }) {
         else if (menuOpen) setMenuOpen(false);
         return;
       }
-      if (typing || overlayOpen) return;
+      // Modal marks the page while any dialog is open, so dialogs App doesn't track
+      // (like Dash's AI settings) block the shortcuts too.
+      if (typing || overlayOpen || document.documentElement.hasAttribute("data-recessed")) return;
 
       if (e.key === "?") { setShowShortcuts(true); return; }
       const k = e.key.toLowerCase();

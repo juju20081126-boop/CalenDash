@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createAiHandler } from "../server/ai.js";
-import { AGENTS, answerSchema, parseAnswer, parseModelLines } from "../server/ai/agents.js";
+import { AGENTS, answerSchema, buildAgentPrompt, parseAnswer, parseModelLines } from "../server/ai/agents.js";
 
 const FAKE = fileURLToPath(new URL("./fake-agent.mjs", import.meta.url));
 const TOOLS = [
@@ -446,4 +446,18 @@ test("Antigravity isn't pre-warmed (measured slower that way); Claude Code and C
   assert.equal(byId.agy.prewarm, false);
   assert.notEqual(byId.claude.prewarm, false);
   assert.notEqual(byId.codex.prewarm, false);
+});
+
+test("agents see Dash's earlier turns labelled Dash", () => {
+  const prompt = buildAgentPrompt({ system: "s", messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }], tools: [] });
+  assert.match(prompt, /User: hi\n\nDash: hello/);
+  assert.doesNotMatch(prompt, /Copilot/);
+});
+
+test("Claude Code's models have proper names", async () => {
+  const claude = AGENTS.find((a) => a.id === "claude");
+  assert.deepEqual(await claude.listModels(), [
+    { id: "fable", label: "Fable" }, { id: "opus", label: "Opus" },
+    { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" },
+  ]);
 });

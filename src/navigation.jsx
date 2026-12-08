@@ -9,7 +9,7 @@ export const NAV = [
   { id: "todos", label: "To-dos", icon: <LuSquareCheckBig />, key: "4" },
   { id: "notes", label: "Notes", icon: <LuNotebookPen />, key: "5" },
   { id: "classes", label: "Classes", icon: <LuBookOpen />, key: "6" },
-  { id: "copilot", label: "Copilot", icon: <LuSparkles />, key: "7" },
+  { id: "copilot", label: "Dash", icon: <LuSparkles />, key: "7" },
 ];
 
 export const PAGE_META = {

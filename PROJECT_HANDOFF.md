@@ -50,7 +50,7 @@ The sidebar has seven pages (keyboard shortcuts `1`–`7`), plus Settings (`8`):
 - **Schedule:** day, week and month views with a live "now" line; click an empty slot to add
 - **Tasks:** grouped as Overdue, Today, This week and Later, colored by class
 - **To-dos**, **Notes**, **Classes**
-- **Copilot:** the AI chat as a full page. The floating chat bubble on other pages shares the same conversation.
+- **Dash:** the AI chat as a full page (called Copilot before Nov 2026). The floating chat bubble on other pages shares the same conversation.
 - **Settings:** connected calendars, Google Calendar, data export and import, theme, About & updates
 - Also: a **Focus timer** (`F`), light and dark themes, daily "due today" notifications, a first-run Terms step and onboarding
 
@@ -58,7 +58,7 @@ The sidebar has seven pages (keyboard shortcuts `1`–`7`), plus Settings (`8`):
 - **Google Calendar:** two-way sync (OAuth 2.0 with PKCE). In the desktop app, sign-in opens in the system browser.
 - **Any iCal link** (Outlook, Apple, Google, ManageBac): read-only, refreshed every 30 minutes.
 
-**Copilot tools** (`src/utils/assistantTools.js`): `add/update/complete/delete_task`,
+**Dash tools** (`src/utils/assistantTools.js`): `add/update/complete/delete_task`,
 `add/update/delete_event`, `add/update/complete/delete_todo`, and (new in PR #3)
 `add/update/delete_class`. Events from subscribed calendars are read-only to the AI.
 

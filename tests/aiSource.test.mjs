@@ -8,7 +8,7 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
 };
 
-const { getSource, saveSource, clearSource, isSourceReady, sourceLabel, toRequestSource, fromRelayToolCalls, chatTimeoutMs } = await import("../src/utils/aiSource.js");
+const { getSource, saveSource, clearSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs, sourceName, pickerLabel, modelChoices, isModelInUse, saveModel } = await import("../src/utils/aiSource.js");
 
 beforeEach(() => store.clear());
 
@@ -25,7 +25,7 @@ test("with nothing saved, Copilot's AI is off", () => {
   const s = getSource();
   assert.equal(s.kind, "");
   assert.equal(isSourceReady(s), false);
-  assert.equal(sourceLabel(s), "AI off · choose an AI source in settings");
+  assert.equal(pickerLabel(s, []), "Set up AI");
 });
 
 test("a provider picked from the menu wins over the guess from the key", () => {
@@ -38,7 +38,7 @@ test("a saved GitHub token always reports as retired", () => {
   const s = getSource();
   assert.equal(s.provider, "github-retired");
   assert.equal(isSourceReady(s), false);
-  assert.match(sourceLabel(s), /retired/);
+  assert.equal(pickerLabel(s, []), "Set up AI");
 });
 
 test("saveSource trims values, and an empty value removes the setting", () => {
@@ -69,16 +69,6 @@ test("isSourceReady checks what each kind of source needs", () => {
   assert.equal(ready({ kind: "agent", agent: "claude" }), true);
 });
 
-test("sourceLabel names the source and model in use", () => {
-  const label = (s) => sourceLabel({ apiKey: "k", provider: "", baseUrl: "", model: "", ollamaModel: "", agent: "", agentModel: "", ...s });
-  assert.equal(label({ kind: "key", provider: "openai" }), "OpenAI · gpt-6-luna");
-  assert.equal(label({ kind: "key", provider: "claude", model: "claude-sonnet-5-5" }), "Claude · claude-sonnet-5-5");
-  assert.equal(label({ kind: "key", provider: "custom", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small" }), "api.mistral.ai · mistral-small");
-  assert.equal(label({ kind: "ollama", ollamaModel: "qwen3" }), "Ollama · qwen3");
-  assert.equal(label({ kind: "agent", agent: "codex" }), "Codex (terminal) · default");
-  assert.equal(label({ kind: "agent", agent: "agy", agentModel: "gemini-3.8-flash-low" }), "Antigravity (terminal) · gemini-3.8-flash-low");
-});
-
 test("toRequestSource sends only what the server needs, and never a key to an agent or Ollama", () => {
   const base = { apiKey: "sk-secret", provider: "openai", baseUrl: "", model: "m1", ollamaModel: "qwen3", agent: "claude", agentModel: "opus" };
   assert.deepEqual(toRequestSource({ ...base, kind: "key" }), { kind: "key", provider: "openai", apiKey: "sk-secret", baseUrl: "", model: "m1" });
@@ -98,4 +88,64 @@ test("agents get longer to answer than API keys and Ollama", () => {
   assert.equal(chatTimeoutMs({ kind: "agent" }), 190000);
   assert.equal(chatTimeoutMs({ kind: "key" }), 70000);
   assert.equal(chatTimeoutMs({ kind: "ollama" }), 70000);
+});
+
+const S = (s) => ({ kind: "", apiKey: "", provider: "", baseUrl: "", model: "", ollamaModel: "", agent: "", agentModel: "", ...s });
+const CLAUDE = [{ id: "fable", label: "Fable" }, { id: "opus", label: "Opus" }, { id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }];
+const OLLAMA = [{ id: "qwen3", label: "qwen3" }, { id: "llama3.2", label: "llama3.2" }];
+
+test("the picker button shows the model's name", () => {
+  assert.equal(pickerLabel(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), CLAUDE), "Haiku");
+  assert.equal(pickerLabel(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), []), "haiku");
+  assert.equal(pickerLabel(S({ kind: "agent", agent: "claude", agentModel: "claude-opus-5-5" }), CLAUDE), "claude-opus-5-5");
+  assert.equal(pickerLabel(S({ kind: "agent", agent: "claude" }), CLAUDE), "Claude Code");
+  assert.equal(pickerLabel(S({ kind: "ollama", ollamaModel: "qwen3" }), OLLAMA), "qwen3");
+  assert.equal(pickerLabel(S({ kind: "key", apiKey: "sk-1", provider: "openai" }), []), "gpt-6-luna");
+  assert.equal(pickerLabel(S({ kind: "key", apiKey: "k", provider: "custom", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small" }), []), "mistral-small");
+  assert.equal(pickerLabel(S({}), []), "Set up AI");
+  assert.equal(pickerLabel(S({ kind: "key", apiKey: "ghp_abc", provider: "github-retired" }), []), "Set up AI");
+});
+
+test("the menu's top line names the AI in use", () => {
+  assert.equal(sourceName(S({ kind: "agent", agent: "claude" })), "Claude Code");
+  assert.equal(sourceName(S({ kind: "ollama", ollamaModel: "qwen3" })), "Ollama");
+  assert.equal(sourceName(S({ kind: "key", apiKey: "sk-1", provider: "openai" })), "OpenAI");
+  assert.equal(sourceName(S({ kind: "key", apiKey: "k", provider: "custom", baseUrl: "https://api.mistral.ai/v1", model: "m" })), "api.mistral.ai");
+  assert.equal(sourceName(S({})), "");
+});
+
+test("the menu lists Default and the agent's models, plus a typed-in model that isn't listed", () => {
+  const DEFAULT = { id: "", label: "Default" };
+  assert.deepEqual(modelChoices(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), CLAUDE), [DEFAULT, ...CLAUDE]);
+  assert.deepEqual(modelChoices(S({ kind: "agent", agent: "claude", agentModel: "claude-opus-5-5" }), CLAUDE),
+    [DEFAULT, ...CLAUDE, { id: "claude-opus-5-5", label: "claude-opus-5-5" }]);
+  assert.deepEqual(modelChoices(S({ kind: "agent", agent: "claude" }), []), [DEFAULT]);
+});
+
+test("Ollama lists its models, and an API key lists only the model in use", () => {
+  assert.deepEqual(modelChoices(S({ kind: "ollama", ollamaModel: "qwen3" }), OLLAMA), OLLAMA);
+  assert.deepEqual(modelChoices(S({ kind: "ollama", ollamaModel: "gone" }), OLLAMA), [...OLLAMA, { id: "gone", label: "gone" }]);
+  assert.deepEqual(modelChoices(S({ kind: "key", apiKey: "sk-1", provider: "openai" }), []), [{ id: "gpt-6-luna", label: "gpt-6-luna" }]);
+  assert.deepEqual(modelChoices(S({}), []), []);
+});
+
+test("the menu ticks the model in use: Default, a listed model, or a saved one that isn't listed", () => {
+  const ticked = (s, models) => modelChoices(s, models).filter((row) => isModelInUse(s, row.id)).map((row) => row.id);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude" }), CLAUDE), [""]);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), CLAUDE), ["haiku"]);
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "haiku" }), []), ["haiku"]); // list still loading
+  assert.deepEqual(ticked(S({ kind: "agent", agent: "claude", agentModel: "claude-opus-5-5" }), CLAUDE), ["claude-opus-5-5"]);
+  assert.deepEqual(ticked(S({ kind: "ollama", ollamaModel: "qwen3" }), OLLAMA), ["qwen3"]);
+  assert.deepEqual(ticked(S({ kind: "ollama", ollamaModel: "gone" }), OLLAMA), ["gone"]);
+  assert.deepEqual(ticked(S({ kind: "key", apiKey: "sk-1", provider: "openai" }), []), ["gpt-6-luna"]);
+  assert.equal(isModelInUse(S({}), ""), false);
+});
+
+test("picking a model saves it for the AI in use", () => {
+  saveSource({ kind: "agent", agent: "claude", agentModel: "haiku" });
+  assert.equal(saveModel(getSource(), "opus").agentModel, "opus");
+  assert.equal(store.get("calendash-ai-agent-model"), "opus");
+  assert.equal(saveModel(getSource(), "").agentModel, "");
+  saveSource({ kind: "ollama", ollamaModel: "qwen3" });
+  assert.equal(saveModel(getSource(), "llama3.2").ollamaModel, "llama3.2");
 });

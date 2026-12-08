@@ -20,7 +20,7 @@ npm run build
 - Never commit secrets or personal data: `google-oauth.json`, `.env*`, `.calendash/`,
   `calendash-key.txt`, `electron/google-client.json`, or `src/data/*.json` (only the
   `*.example.json` files belong in git).
-- Copilot never changes data on its own: every AI action goes through a confirm card. Keep it that way.
+- Dash never changes data on its own: every AI action goes through a confirm card. Keep it that way.
 - For bug fixes, write a failing test first, then fix it.
 - Show evidence before saying something is done (test or command output). If you couldn't
   verify something, say so plainly.
@@ -30,6 +30,6 @@ npm run build
 ## What only Justin's Windows PC can check
 
 A cloud session can't run the installed desktop app (`update.bat`), the AI agent programs
-installed on Justin's PC (Claude Code, Codex) as Copilot sources, a real Google sign-in, or the
+installed on Justin's PC (Claude Code, Codex) as Dash sources, a real Google sign-in, or the
 Windows installer and in-app updates. When a change needs one of these, finish what you can and
 give Justin exact steps to check the rest on the PC.

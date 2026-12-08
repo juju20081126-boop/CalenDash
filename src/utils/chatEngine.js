@@ -1,5 +1,4 @@
 import { format } from "date-fns";
-import { stripMarkdown } from "./stripMarkdown.js";
 import { TOOLS, checkBatch } from "./assistantTools.js";
 import { buildContext } from "./aiContext.js";
 import { getSource, isSourceReady, toRequestSource, fromRelayToolCalls, chatTimeoutMs } from "./aiSource.js";
@@ -48,14 +47,13 @@ export function warmAgent(source = getSource()) {
 /** Copilot's instructions plus the planner snapshot, sent with every message. */
 export function buildSystemPrompt(ctx, now = new Date()) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `You are Copilot, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
+  return `You are Dash, the assistant inside ${ctx.name ? `${ctx.name}'s` : "a"} CalenDash planner.
 Right now it is ${format(now, "EEEE, yyyy-MM-dd, h:mm a")} (${zone}).
 
 Current data: ${JSON.stringify(ctx)}
 
 Rules:
-- Be concise. No markdown, no bold, no symbols, no italics.
-- For lists, use simple dashes.
+- Be concise. You can use **bold** for key words and "-" lists. No headings, tables or code blocks.
 - To add, change, complete or delete tasks, events, to-dos or classes, call the tools. Do not ask for confirmation in text: CalenDash shows the user a confirm card before anything changes. You can call several tools at once. When you call tools, say what you'll do once they confirm, never that it's done.
 - subscribed_events come from calendars the user subscribed to (school, Google, Outlook, Apple); assignments and deadlines often appear there. Include them when answering about the schedule or what's due. They are read-only: never propose changes to them, but you can turn subscribed items into tasks with add_task when the user asks.
 - When the user asks you to set up their classes, work out the classes from the titles of their tasks and subscribed_events and call add_class for each one, using clear subject names (e.g. "AP Environmental Science" for APES). Your guesses are fine: the user reviews them on the confirm card. Then mention any titles you couldn't place.
@@ -72,7 +70,7 @@ Rules:
 export async function askAI(messages, store) {
   const source = getSource();
   if (!isSourceReady(source)) {
-    return { error: source.provider === GITHUB_RETIRED ? GITHUB_RETIRED_MESSAGE : "Choose an AI source in Copilot settings." };
+    return { error: source.provider === GITHUB_RETIRED ? GITHUB_RETIRED_MESSAGE : "Choose an AI source in Dash's AI settings." };
   }
 
   const timeoutMs = chatTimeoutMs(source);
@@ -97,15 +95,15 @@ export async function askAI(messages, store) {
     });
     clearTimeout(timer);
     const body = await res.json().catch(() => ({}));
-    if (!res.ok || body.error) return { error: body.error || `Copilot couldn't get an answer (error ${res.status}).` };
+    if (!res.ok || body.error) return { error: body.error || `Dash couldn't get an answer (error ${res.status}).` };
     return {
-      text: stripMarkdown((body.text || "").trim()),
+      text: (body.text || "").trim(),
       proposals: toProposals(fromRelayToolCalls(body.toolCalls), data),
     };
   } catch (e) {
     clearTimeout(timer);
     if (e.name === "AbortError") {
-      return { error: `No answer after ${timeoutMs / 1000} seconds. Check your internet connection, or try another AI source in Copilot settings.` };
+      return { error: `No answer after ${timeoutMs / 1000} seconds. Check your internet connection, or try another AI source in Dash's AI settings.` };
     }
     return { error: "Couldn't reach CalenDash's local server. Is CalenDash still running?" };
   }

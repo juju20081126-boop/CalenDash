@@ -2,19 +2,20 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LuSparkles, LuX, LuArrowUp, LuSettings2, LuTrash2, LuMessageCircle,
+  LuSparkles, LuX, LuMessageCircle, LuSquarePen,
   LuCircleCheck, LuCircleX, LuCircleAlert,
-  LuCalendar, LuClipboardList, LuMail, LuBookOpen, LuCircleHelp,
 } from "react-icons/lu";
 import { askAI, warmAgent } from "../utils/chatEngine.js";
 import { processQuery } from "../utils/localAssistant.js";
-import { getSource, isSourceReady, sourceLabel } from "../utils/aiSource.js";
+import { getSource, isSourceReady, saveModel } from "../utils/aiSource.js";
 import AiSourceSettings from "./AiSourceSettings.jsx";
+import ChatComposer from "./ChatComposer.jsx";
+import ChatReply from "./ChatReply.jsx";
 import { executeBatch } from "../utils/assistantTools.js";
 import { useData } from "../store/useData.js";
-import { Button, IconButton } from "./ui.jsx";
-import { BlurSwap, Reveal } from "./Reveal.jsx";
-import { SPRING_SHEET, SPRING_SNAPPY } from "../utils/motion.js";
+import { Button, IconButton, Modal } from "./ui.jsx";
+import { BlurSwap } from "./Reveal.jsx";
+import { SPRING, SPRING_SHEET, SPRING_SNAPPY } from "../utils/motion.js";
 import "../styles/chat.css";
 
 const QUICK_CHIPS = [
@@ -27,48 +28,6 @@ const QUICK_CHIPS = [
 
 // Local answers are instant; a short pause makes the reply feel less abrupt.
 const LOCAL_REPLY_DELAY_MS = 400;
-
-const TYPE_META = {
-  tasks:    { icon: <LuClipboardList />, label: "Tasks" },
-  events:   { icon: <LuCalendar />,      label: "Events" },
-  classes:  { icon: <LuBookOpen />,      label: "Classes" },
-  gmail:    { icon: <LuMail />,          label: "Gmail" },
-  summary:  { icon: <LuSparkles />,      label: "Summary" },
-  proposal: { icon: <LuCircleCheck />,   label: "Confirm changes" },
-  help:     { icon: <LuCircleHelp />,    label: "Help" },
-  unknown:  { icon: null,                label: null },
-};
-
-function formatTime(d) {
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-}
-
-function renderBubbleText(text) {
-  return text.split("\n").map((line, j) => {
-    const trimmed = line.trim();
-    if (/^\d+[.)]/.test(trimmed)) {
-      return (
-        <div key={j} className="chat-line chat-line-num">
-          <span className="chat-line-marker">{trimmed.match(/^\d+[.)]/)[0]}</span>
-          <span>{trimmed.replace(/^\d+[.)]\s*/, "")}</span>
-        </div>
-      );
-    }
-    if (/^[-–—•]/.test(trimmed) || /^\s{2,}/.test(line)) {
-      return (
-        <div key={j} className="chat-line chat-line-bullet">
-          <span className="chat-line-dot">•</span>
-          <span>{trimmed.replace(/^[-–—•]\s*/, "").trimStart()}</span>
-        </div>
-      );
-    }
-    if (/^(here'?s|you'?re|i can|there are|no |nothing|try asking)/i.test(trimmed) && j > 0) {
-      return <div key={j} className="chat-line chat-line-section">{trimmed}</div>;
-    }
-    if (trimmed === "") return <div key={j} className="chat-line-spacer" />;
-    return <div key={j} className="chat-line">{trimmed}</div>;
-  });
-}
 
 /** Proposed changes from the assistant. Nothing happens until Confirm is clicked. */
 function ProposalCard({ message, onConfirm, onCancel }) {
@@ -106,8 +65,28 @@ function proposalHistory(text, proposals) {
 
 const MESSAGE_IN = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 } };
 
+/** One turn: yours in a soft bubble; Dash's as plain text, with its confirm card, or an error note. */
+function Message({ message, onConfirm, onCancel }) {
+  if (message.role === "user") {
+    return <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-msg is-user">{message.text}</motion.div>;
+  }
+  return (
+    <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-msg is-dash">
+      {message.error ? (
+        <div className="chat-error" role="alert">
+          <LuCircleAlert aria-hidden="true" />
+          <span>{message.text}</span>
+        </div>
+      ) : (
+        <ChatReply text={message.text} />
+      )}
+      {message.type === "proposal" && <ProposalCard message={message} onConfirm={onConfirm} onCancel={onCancel} />}
+    </motion.div>
+  );
+}
+
 /**
- * Copilot. Floats as a bubble on most pages; on the Copilot page (`onPage`) it draws
+ * Dash. Floats as a bubble on most pages; on the Dash page (`onPage`) it draws
  * the same panel into that page's `slot` instead, so both share one conversation.
  */
 export default function ChatBot({ onPage = false, slot = null }) {
@@ -120,14 +99,14 @@ export default function ChatBot({ onPage = false, slot = null }) {
     if (onPage) setOpen(false);
   }
   const shown = open || (onPage && !!slot);
-  const [messages, setMessages] = useState([
-    { role: "assistant", text: isSourceReady(getSource()) ? "Copilot ready. Ask me anything about your tasks, events, classes, or emails." : "Hi! Choose an AI source in settings to enable Copilot, or ask me anything in local mode.", type: "help", time: new Date(), id: 0 },
-  ]);
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState(getSource);
   const aiMode = isSourceReady(source);
+  const empty = messages.length === 0;
+  const first = (store.profile.name || "").trim().split(/\s+/)[0];
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -148,10 +127,12 @@ export default function ChatBot({ onPage = false, slot = null }) {
     }
   }, [messages, typing, shown, slot]);
 
-  const msgId = useRef(1);
+  const msgId = useRef(0);
+  // Goes up with each New chat, so a reply that was still on its way to the old chat is dropped.
+  const chatId = useRef(0);
   const addMessage = (msg) => {
     const id = ++msgId.current;
-    setMessages((prev) => [...prev, { ...msg, id, time: new Date() }]);
+    setMessages((prev) => [...prev, { ...msg, id }]);
   };
   const patchMessage = (id, patch) => {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
@@ -161,15 +142,17 @@ export default function ChatBot({ onPage = false, slot = null }) {
     const q = (text || input).trim();
     if (!q) return;
     setInput("");
-    const nextMessages = [...messages, { role: "user", text: q, time: new Date() }];
+    const nextMessages = [...messages, { role: "user", text: q }];
     addMessage({ role: "user", text: q });
     setTyping(true);
+    const chat = chatId.current;
 
     if (aiMode) {
       const result = await askAI(nextMessages, store);
+      if (chatId.current !== chat) return;
       setTyping(false);
       if (result?.error) {
-        addMessage({ role: "assistant", text: result.error, type: "unknown" });
+        addMessage({ role: "assistant", text: result.error, error: true });
       } else if (result.proposals?.length) {
         const intro = result.text || "Here's what I'll change. Nothing happens until you confirm.";
         addMessage({
@@ -177,13 +160,14 @@ export default function ChatBot({ onPage = false, slot = null }) {
           proposals: result.proposals, historyText: proposalHistory(result.text, result.proposals),
         });
       } else {
-        addMessage({ role: "assistant", text: result.text || "Sorry, I didn't get that. Could you rephrase?", type: "ai" });
+        addMessage({ role: "assistant", text: result.text || "Sorry, I didn't get that. Could you rephrase?" });
       }
     } else {
       setTimeout(() => {
+        if (chatId.current !== chat) return;
         setTyping(false);
         const result = processQuery(q, store);
-        addMessage({ role: "assistant", text: result.message, type: result.type });
+        addMessage({ role: "assistant", text: result.message });
       }, LOCAL_REPLY_DELAY_MS);
     }
   };
@@ -194,108 +178,105 @@ export default function ChatBot({ onPage = false, slot = null }) {
     const results = executeBatch(message.proposals.filter((p) => p.ok), store);
     patchMessage(message.id, { status: "confirmed" });
     const lines = results.map((r) => (r.ok ? r.message : r.error));
-    addMessage({ role: "assistant", type: "ai", text: lines.join("\n"), historyText: `The user confirmed. Result:\n${lines.join("\n")}` });
+    addMessage({ role: "assistant", text: lines.join("\n"), historyText: `The user confirmed. Result:\n${lines.join("\n")}` });
   };
 
   const cancelProposal = (message) => {
     if (message.status !== "pending") return;
     patchMessage(message.id, { status: "cancelled" });
-    addMessage({ role: "assistant", type: "ai", text: "Okay, I didn't change anything.", historyText: "The user cancelled. Nothing was changed." });
+    addMessage({ role: "assistant", text: "Okay, I didn't change anything.", historyText: "The user cancelled. Nothing was changed." });
   };
 
-  const handleKey = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
+  // The form in the dialog takes the focus when it opens; closing gives it back to
+  // where it was (usually the model button).
+  const settingsFrom = useRef(null);
+  const openSettings = () => {
+    settingsFrom.current = document.activeElement;
+    setSettingsOpen(true);
+  };
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    const from = settingsFrom.current;
+    settingsFrom.current = null;
+    // Wait a frame so clicking the backdrop doesn't blur focus back off the button.
+    requestAnimationFrame(() => from?.focus?.());
   };
 
-  const onSourceSaved = (next) => {
-    setSource(next);
-    setShowKeyInput(false);
-    addMessage({ role: "assistant", text: `${sourceLabel(next)} connected. I can answer questions and, once you confirm, add or change tasks, events, to-dos and classes.`, type: "help" });
-  };
-
-  const onSourceRemoved = () => {
+  // Saving or turning the AI off: pick up the new settings and close the dialog.
+  const settingsDone = () => {
     setSource(getSource());
-    setShowKeyInput(false);
-    addMessage({ role: "assistant", text: "AI turned off. Switched to local mode.", type: "help" });
+    closeSettings();
   };
 
-  const clearChat = () => {
-    setMessages([
-      { role: "assistant", text: "Chat cleared. Copilot is ready.", type: "help", time: new Date(), id: ++msgId.current },
-    ]);
+  // Starts over at once, even while Dash is thinking. The button goes away with the
+  // messages, so the message box takes the focus.
+  const newChat = () => {
+    chatId.current++;
+    setMessages([]);
+    setTyping(false);
+    inputRef.current?.focus();
   };
 
-  const status = sourceLabel(source);
+  // The page has its own header, so its top row only holds New chat (once there's a chat to leave).
+  const top = onPage ? (
+    !empty && (
+      <div className="chat-top">
+        <Button variant="ghost" size="sm" icon={<LuSquarePen />} onClick={newChat}>New chat</Button>
+      </div>
+    )
+  ) : (
+    <div className="chat-top">
+      <div className="chat-top-name"><LuSparkles aria-hidden="true" />Dash</div>
+      {!empty && <IconButton label="New chat" className="icon-btn-sm icon-btn-plain" onClick={newChat}><LuSquarePen /></IconButton>}
+    </div>
+  );
+
+  const greeting = (
+    <div className="chat-empty">
+      <LuSparkles className="chat-empty-icon" aria-hidden="true" />
+      <h2 className="chat-empty-title">{first ? `How can I help, ${first}?` : "How can I help?"}</h2>
+      <p className="chat-empty-text">
+        {aiMode ? "Ask about your schedule, or tell me what to add." : "Dash answers a few set questions until you set up an AI."}
+      </p>
+    </div>
+  );
 
   const panel = (
     <>
-      <div className="chat-head">
-        <div className="chat-head-avatar" aria-hidden="true"><LuSparkles /></div>
-        <div className="chat-head-info">
-          <div className="chat-head-name">Copilot</div>
-          <div className="chat-head-status">
-            <span className={`chat-status-dot ${aiMode ? "is-on" : ""}`} aria-hidden="true" />
-            <span>{status}</span>
-          </div>
-        </div>
-        <div className="chat-head-actions">
-          <IconButton label="Clear chat" className="icon-btn-sm" onClick={clearChat}><LuTrash2 /></IconButton>
-          <IconButton
-            label="Copilot settings"
-            className="icon-btn-sm"
-            aria-expanded={showKeyInput}
-            onClick={() => setShowKeyInput((o) => !o)}
-          >
-            <LuSettings2 />
-          </IconButton>
+      {top}
+
+      <div className="chat-scroll" ref={listRef}>
+        <div className="chat-column">
+          {empty ? greeting : (
+            <>
+              {messages.map((m) => (
+                <Message key={m.id} message={m} onConfirm={() => confirmProposal(m)} onCancel={() => cancelProposal(m)} />
+              ))}
+              {typing && (
+                <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-msg is-dash chat-thinking" role="status" aria-label="Dash is thinking">
+                  <LuSparkles aria-hidden="true" />
+                  <span>Thinking…</span>
+                </motion.div>
+              )}
+            </>
+          )}
         </div>
       </div>
 
-      <Reveal show={showKeyInput} className="chat-settings">
-        <AiSourceSettings key={String(showKeyInput)} source={source} onSaved={onSourceSaved} onRemoved={onSourceRemoved} />
-      </Reveal>
-
-      <div className="chat-body" ref={listRef}>
-        {messages.map((m) => {
-          const meta = TYPE_META[m.type] || TYPE_META.unknown;
-          return (
-            <motion.div
-              key={m.id}
-              {...MESSAGE_IN}
-              transition={SPRING_SNAPPY}
-              className={`chat-row ${m.role === "user" ? "chat-row-user" : "chat-row-bot"}`}
-            >
-              <div className={`chat-bubble chat-bubble-${m.role}`}>
-                {m.role === "assistant" && meta.label && (
-                  <div className="chat-bubble-type">{meta.icon} {meta.label}</div>
-                )}
-                <div className="chat-bubble-text">{renderBubbleText(m.text)}</div>
-                {m.type === "proposal" && (
-                  <ProposalCard
-                    message={m}
-                    onConfirm={() => confirmProposal(m)}
-                    onCancel={() => cancelProposal(m)}
-                  />
-                )}
-              </div>
-              <div className="chat-bubble-time">{formatTime(m.time)}</div>
-            </motion.div>
-          );
-        })}
-        {typing && (
-          <motion.div {...MESSAGE_IN} transition={SPRING_SNAPPY} className="chat-row chat-row-bot">
-            <div className="chat-bubble chat-bubble-assistant chat-typing" aria-label="Copilot is typing">
-              <span /><span /><span />
-            </div>
-          </motion.div>
-        )}
-      </div>
-
-      <div className="chat-dock">
-        {messages.length === 1 && !typing && (
+      {/* Moves (from the middle of the page to the bottom) only when the chat starts or is cleared. */}
+      <motion.div className="chat-dock" layout="position" layoutDependency={empty} transition={SPRING}>
+        <ChatComposer
+          value={input}
+          onChange={setInput}
+          onSend={() => handleSend()}
+          busy={typing}
+          placeholder={empty ? "Ask Dash anything…" : "Reply to Dash…"}
+          inputRef={inputRef}
+          source={source}
+          onPickModel={(id) => setSource(saveModel(source, id))}
+          onOpenSettings={openSettings}
+        />
+        {empty && !typing && (
           <div className="chat-chips" role="group" aria-label="Suggested questions">
             {QUICK_CHIPS.map((chip) => (
               <button key={chip} type="button" className="chip chat-chip" onClick={() => handleSend(chip)}>
@@ -304,41 +285,21 @@ export default function ChatBot({ onPage = false, slot = null }) {
             ))}
           </div>
         )}
-        <div className="chat-foot">
-          <input
-            ref={inputRef}
-            className="input chat-input"
-            placeholder="Ask about your tasks, events…"
-            aria-label="Message Copilot"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKey}
-          />
-          <motion.button
-            whileTap={{ scale: 0.88 }}
-            transition={SPRING_SNAPPY}
-            className="chat-send"
-            aria-label="Send"
-            onClick={() => handleSend()}
-            disabled={!input.trim()}
-          >
-            <LuArrowUp />
-          </motion.button>
-        </div>
-      </div>
+        {onPage && <p className="chat-note">Dash can make mistakes. Nothing changes until you confirm.</p>}
+      </motion.div>
     </>
   );
 
-  // The Copilot page fades itself in, so the panel just sits in its space.
-  if (onPage) {
-    return slot ? createPortal(<div className="chat-panel is-page" role="region" aria-label="Copilot">{panel}</div>, slot) : null;
-  }
+  const panelClass = `chat-panel${onPage ? " is-page" : ""}${empty ? " is-empty" : ""}`;
 
-  return (
+  // The Dash page fades itself in, so the panel just sits in its space.
+  const page = slot && createPortal(<div className={panelClass} role="region" aria-label="Dash">{panel}</div>, slot);
+
+  const bubble = (
     <>
       <motion.button
         className="chat-fab"
-        aria-label={open ? "Close Copilot" : "Open Copilot"}
+        aria-label={open ? "Close Dash" : "Open Dash"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         whileTap={{ scale: 0.92 }}
@@ -350,9 +311,9 @@ export default function ChatBot({ onPage = false, slot = null }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            className="chat-panel"
+            className={panelClass}
             role="dialog"
-            aria-label="Copilot"
+            aria-label="Dash"
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.96 }}
@@ -362,6 +323,17 @@ export default function ChatBot({ onPage = false, slot = null }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </>
+  );
+
+  return (
+    <>
+      {onPage ? page : bubble}
+      {/* Outside the panel, so it opens the same from the page and the bubble. The form
+          mounts each time it opens, so it starts from the model picked since. */}
+      <Modal open={settingsOpen} onClose={closeSettings} title="Dash's AI settings">
+        <AiSourceSettings source={source} onSaved={settingsDone} onRemoved={settingsDone} />
+      </Modal>
     </>
   );
 }
