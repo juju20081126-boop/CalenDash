@@ -3,12 +3,12 @@
  * CalenDash Interactive Setup & Installer
  * Cross-platform installer for macOS, Windows, and Linux.
  */
-import readline from "node:readline";
 import { execSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
+import { createPrompt } from "./prompt.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
@@ -33,50 +33,6 @@ ${c.cyan}${c.bold}====================================================
     Local-First Academic Planner & Calendar
 ====================================================${c.reset}
 `);
-}
-
-function createPrompt() {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-
-  let isClosed = false;
-  rl.on("close", () => {
-    isClosed = true;
-  });
-
-  return {
-    async askYesNo(question, defaultValue = true) {
-      if (isClosed) return defaultValue;
-      const suffix = defaultValue ? " [Y/n]: " : " [y/N]: ";
-      return new Promise((resolve) => {
-        let settled = false;
-        const onClose = () => {
-          if (!settled) {
-            settled = true;
-            resolve(defaultValue);
-          }
-        };
-        rl.once("close", onClose);
-        rl.question(`${c.bold}${question}${c.reset}${c.dim}${suffix}${c.reset}`, (raw) => {
-          if (!settled) {
-            settled = true;
-            rl.removeListener("close", onClose);
-            const ans = raw.trim().toLowerCase();
-            if (ans === "") {
-              resolve(defaultValue);
-            } else {
-              resolve(ans === "y" || ans === "yes");
-            }
-          }
-        });
-      });
-    },
-    close() {
-      rl.close();
-    },
-  };
 }
 
 async function main() {
