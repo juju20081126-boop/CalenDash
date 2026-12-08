@@ -2,7 +2,8 @@ process.env.TZ = "Asia/Taipei";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TOOLS, checkTool, executeTool } from "../src/utils/assistantTools.js";
+import { TOOLS, checkTool, executeTool, checkBatch, executeBatch } from "../src/utils/assistantTools.js";
+import { PALETTE } from "../src/utils/colors.js";
 
 /** Same methods and semantics as the real data store, kept in memory. */
 function fakeStore() {
@@ -32,11 +33,19 @@ function fakeStore() {
     addTodo(date, text) { s.todos = [{ id: `td-new-${++n}`, date, text, done: false }, ...s.todos]; },
     updateTodo(id, patch) { s.todos = s.todos.map((t) => (t.id === id ? { ...t, ...patch } : t)); },
     deleteTodo(id) { s.todos = s.todos.filter((t) => t.id !== id); },
+    addClass({ name, color }) { s.classes = [...s.classes, { name: name.trim(), color }]; },
+    updateClass(index, patch) {
+      const prev = s.classes[index];
+      const next = { ...prev, ...patch };
+      s.classes = s.classes.map((c, i) => (i === index ? next : c));
+      s.tasks = s.tasks.map((t) => (t.class === prev.name ? { ...t, class: next.name, classColor: next.color } : t));
+    },
+    deleteClass(index) { s.classes = s.classes.filter((_, i) => i !== index); },
   };
   return s;
 }
 
-const snapshot = (s) => JSON.stringify({ tasks: s.tasks, events: s.events, todos: s.todos });
+const snapshot = (s) => JSON.stringify({ classes: s.classes, tasks: s.tasks, events: s.events, todos: s.todos });
 
 function assertRejected(store, name, args, pattern) {
   const before = snapshot(store);
@@ -212,6 +221,83 @@ test("to-do tools reject bad arguments", () => {
   assertRejected(s, "add_todo", { date: "2026-10-16", text: "x".repeat(201) }, /too long/);
 });
 
+/* ── Classes ── */
+
+test("add_class adds a class with the given color", () => {
+  const s = fakeStore();
+  const c = checkTool("add_class", { name: "AP Environmental Science", color: "#4fcaa0" }, s);
+  assert.equal(c.ok, true);
+  assert.equal(c.summary, "Add class “AP Environmental Science”");
+  assert.equal(executeTool("add_class", { name: "AP Environmental Science", color: "#4fcaa0" }, s).ok, true);
+  assert.deepEqual(s.classes[2], { name: "AP Environmental Science", color: "#4fcaa0" });
+});
+
+test("add_class without a color picks the next palette color", () => {
+  const s = fakeStore();
+  executeTool("add_class", { name: "Chinese Literature" }, s);
+  assert.equal(s.classes[2].color, PALETTE[2]);
+});
+
+test("add_class rejects duplicates and bad arguments", () => {
+  const s = fakeStore();
+  assertRejected(s, "add_class", { name: "physics 101" }, /already a class called “Physics 101”/);
+  assertRejected(s, "add_class", {}, /name is missing/);
+  assertRejected(s, "add_class", { name: "Art", color: "blue" }, /color must be a hex color/);
+});
+
+test("update_class renames and recolors, and the class's tasks follow", () => {
+  const s = fakeStore();
+  const c = checkTool("update_class", { class: "physics", name: "AP Physics", color: "#f08b5b" }, s);
+  assert.equal(c.ok, true);
+  assert.equal(c.summary, "Change class “Physics 101”: name to “AP Physics”, color");
+  executeTool("update_class", { class: "physics", name: "AP Physics", color: "#f08b5b" }, s);
+  assert.deepEqual(s.classes[0], { name: "AP Physics", color: "#f08b5b" });
+  assert.equal(s.tasks.find((t) => t.id === 1).class, "AP Physics");
+});
+
+test("update_class rejects unknown classes, taken names and empty changes", () => {
+  const s = fakeStore();
+  assertRejected(s, "update_class", { class: "Chemistry", name: "X" }, /no class called "Chemistry"/);
+  assertRejected(s, "update_class", { name: "X" }, /class is missing/);
+  assertRejected(s, "update_class", { class: "Physics 101", name: "world history" }, /already a class called “World History”/);
+  assertRejected(s, "update_class", { class: "Physics 101" }, /nothing to change/);
+});
+
+test("delete_class removes the class and is flagged as destructive", () => {
+  const s = fakeStore();
+  const c = checkTool("delete_class", { class: "World History" }, s);
+  assert.equal(c.destructive, true);
+  assert.equal(c.summary, "Delete class “World History”");
+  assert.equal(executeTool("delete_class", { class: "World History" }, s).ok, true);
+  assert.deepEqual(s.classes.map((x) => x.name), ["Physics 101"]);
+});
+
+/* ── Several changes in one confirm ── */
+
+test("checkBatch lets a later call use a class an earlier call adds, without changing anything", () => {
+  const s = fakeStore();
+  const before = snapshot(s);
+  const results = checkBatch([
+    { name: "add_class", args: { name: "APES" } },
+    { name: "add_task", args: { title: "Population Pyramids", due: "2026-10-20", class: "APES" } },
+    { name: "add_class", args: { name: "apes" } },
+  ], s);
+  assert.deepEqual(results.map((r) => r.ok), [true, true, false]);
+  assert.match(results[2].error, /already a class called “APES”/);
+  assert.equal(snapshot(s), before);
+});
+
+test("executeBatch adds a class and a task for it in one go", () => {
+  const s = fakeStore();
+  const results = executeBatch([
+    { name: "add_class", args: { name: "APES", color: "#4fcaa0" } },
+    { name: "add_task", args: { title: "Population Pyramids", due: "2026-10-20", class: "APES" } },
+  ], s);
+  assert.deepEqual(results.map((r) => r.ok), [true, true]);
+  assert.equal(s.tasks[0].class, "APES");
+  assert.equal(s.tasks[0].classColor, "#4fcaa0");
+});
+
 /* ── Unknown tools and malformed calls ── */
 
 test("unknown tool names are rejected without touching the data", () => {
@@ -254,4 +340,5 @@ test("every tool definition is well formed", () => {
     assert.ok(names.includes(`${verb}_todo`), `${verb}_todo`);
   }
   assert.ok(names.includes("add_event") && names.includes("update_event"));
+  for (const verb of ["add", "update", "delete"]) assert.ok(names.includes(`${verb}_class`), `${verb}_class`);
 });

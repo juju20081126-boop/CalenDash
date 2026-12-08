@@ -9,6 +9,7 @@
  */
 import { format, isValid, parse } from "date-fns";
 import { findByUid } from "./googleSync.js";
+import { PALETTE } from "./colors.js";
 
 const MAX_TEXT = 200;
 const MAX_DURATION = 24 * 60;
@@ -100,9 +101,16 @@ function findEvent(store, uid) {
   return hit;
 }
 
+function hexColor(value) {
+  const v = text(value, "color", { optional: true });
+  if (v === undefined) return undefined;
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) throw new ArgError('color must be a hex color like "#5ab4ef"');
+  return v.toLowerCase();
+}
+
 /** Matches a class by exact name, or by a unique partial match ("physics" -> "Physics 101"). */
-function findClass(store, name) {
-  const v = text(name, "class", { optional: true });
+function findClass(store, name, { optional = true } = {}) {
+  const v = text(name, "class", { optional });
   if (v === undefined) return undefined;
   const classes = store.classes || [];
   const lower = v.toLowerCase();
@@ -112,6 +120,13 @@ function findClass(store, name) {
   if (partial.length === 1) return partial[0];
   const names = classes.map((c) => c.name).join(", ") || "none yet";
   throw new ArgError(`no class called "${v}" (your classes: ${names})`);
+}
+
+/** Class names are unique, ignoring case, like the Classes page enforces. */
+function freeClassName(store, name, except) {
+  const taken = (store.classes || []).find((c) => c !== except && c.name.toLowerCase() === name.toLowerCase());
+  if (taken) throw new ArgError(`there's already a class called ${q(taken.name)}`);
+  return name;
 }
 
 function noChanges(patch) {
@@ -402,6 +417,76 @@ const SPECS = {
       };
     },
   },
+
+  // Class tools also return `classes`, the list after the change, so later calls in the same batch can use it.
+  add_class: {
+    description: "Add a class (school subject), so tasks can be grouped and colored by it.",
+    parameters: {
+      name: { type: "string", description: "Class name, e.g. AP Environmental Science" },
+      color: { type: "string", description: 'Optional hex color like "#5ab4ef"; one is picked if left out' },
+    },
+    required: ["name"],
+    check(args, store) {
+      const classes = store.classes || [];
+      const name = freeClassName(store, text(args.name, "name"));
+      const color = hexColor(args.color) || PALETTE[classes.length % PALETTE.length];
+      return {
+        summary: `Add class ${q(name)}`,
+        classes: [...classes, { name, color }],
+        run() {
+          store.addClass({ name, color });
+          return `Added class ${q(name)}.`;
+        },
+      };
+    },
+  },
+
+  update_class: {
+    description: "Rename a class or change its color. Its tasks follow.",
+    parameters: {
+      class: { type: "string", description: "The class's current name" },
+      name: { type: "string", description: "New name" },
+      color: { type: "string", description: 'New hex color like "#5ab4ef"' },
+    },
+    required: ["class"],
+    check(args, store) {
+      const cls = findClass(store, args.class, { optional: false });
+      const name = text(args.name, "name", { optional: true });
+      if (name) freeClassName(store, name, cls);
+      const color = hexColor(args.color);
+      noChanges({ name, color });
+      const next = { ...cls, ...(name && { name }), ...(color && { color }) };
+      const index = store.classes.indexOf(cls);
+      const changes = [name && `name to ${q(name)}`, color && "color"].filter(Boolean);
+      return {
+        summary: `Change class ${q(cls.name)}: ${changes.join(", ")}`,
+        classes: store.classes.map((c) => (c === cls ? next : c)),
+        run() {
+          store.updateClass(index, { ...(name && { name }), ...(color && { color }) });
+          return `Updated class ${q(next.name)}.`;
+        },
+      };
+    },
+  },
+
+  delete_class: {
+    description: "Delete a class.",
+    parameters: { class: { type: "string", description: "The class's name" } },
+    required: ["class"],
+    destructive: true,
+    check(args, store) {
+      const cls = findClass(store, args.class, { optional: false });
+      const index = store.classes.indexOf(cls);
+      return {
+        summary: `Delete class ${q(cls.name)}`,
+        classes: store.classes.filter((c) => c !== cls),
+        run() {
+          store.deleteClass(index);
+          return `Deleted class ${q(cls.name)}.`;
+        },
+      };
+    },
+  },
 };
 
 /** Tool definitions in the OpenAI chat format; server/ai/formats.js converts them for other APIs. */
@@ -423,8 +508,8 @@ export function checkTool(name, args, store) {
   if (!spec) return { ok: false, error: `Unknown action "${name}".` };
   if (!args || typeof args !== "object" || Array.isArray(args)) return { ok: false, error: "The request was malformed." };
   try {
-    const { summary, run } = spec.check(args, store);
-    return { ok: true, summary, destructive: !!spec.destructive, run };
+    const { summary, run, classes } = spec.check(args, store);
+    return { ok: true, summary, destructive: !!spec.destructive, run, classes };
   } catch (err) {
     if (err instanceof ArgError) return { ok: false, error: `Can't do that: ${err.message}.` };
     throw err;
@@ -436,4 +521,28 @@ export function executeTool(name, args, store) {
   const checked = checkTool(name, args, store);
   if (!checked.ok) return checked;
   return { ok: true, message: checked.run() };
+}
+
+/** Checks calls in order, each seeing the classes the earlier ones leave behind. */
+function inOrder(calls, store, each) {
+  let view = { ...store, classes: store.classes || [] };
+  return calls.map(({ name, args }) => {
+    const checked = checkTool(name, args, view);
+    if (!checked.ok) return checked;
+    if (checked.classes) view = { ...view, classes: checked.classes };
+    return each(checked);
+  });
+}
+
+/**
+ * Validates several tool calls as one batch without changing anything, so a
+ * task can use a class added earlier in the same batch. One result per call.
+ */
+export function checkBatch(calls, store) {
+  return inOrder(calls, store, (checked) => checked);
+}
+
+/** Runs several tool calls in order, re-checking each against the current data first. */
+export function executeBatch(calls, store) {
+  return inOrder(calls, store, (checked) => ({ ok: true, message: checked.run() }));
 }
