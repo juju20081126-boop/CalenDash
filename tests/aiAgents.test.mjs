@@ -30,6 +30,7 @@ let recordFile;
 afterEach(() => {
   delete process.env.FAKE_AGENT_MODE;
   delete process.env.FAKE_AGENT_RECORD;
+  delete process.env.FAKE_AGENT_PIDFILE;
   if (recordFile) fs.rmSync(recordFile, { force: true });
 });
 
@@ -70,6 +71,29 @@ const chat = (base, extra = {}) => call(base, "/chat", {
   tools: TOOLS,
   ...extra,
 });
+
+/**
+ * Lets a test wait until a fake agent is really running, not pause for a fixed time: on a busy PC
+ * Node can take seconds to start. Each agent writes its pid into its own folder first thing (the
+ * pid file path is relative), so agents left over from an earlier test's relay aren't counted.
+ * Pass `agents` to withRelay; started(n) waits for its nth agent process (0 = first) and returns its pid.
+ */
+function trackStarts() {
+  process.env.FAKE_AGENT_PIDFILE = "started.pid";
+  const folders = [];
+  const agent = { ...fakeAdapter, buildRun: (opts) => { folders.push(opts.cwd); return fakeAdapter.buildRun(opts); } };
+  async function started(n) {
+    const deadline = Date.now() + 10000;
+    for (;;) {
+      const file = folders[n] && path.join(folders[n], "started.pid");
+      const text = file && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+      if (text.endsWith("\n")) return Number(text); // the whole line is written
+      if (Date.now() > deadline) assert.fail(`agent process ${n + 1} didn't start within 10 seconds`);
+      await pause(10);
+    }
+  }
+  return { agents: [agent], started };
+}
 
 test("the prompt goes in through stdin, arguments are passed without a shell, and the temp folder is removed", async () => {
   setMode("json");
@@ -295,23 +319,23 @@ test("the app starts agents in fast mode", async () => {
 
 test("the next message to the same agent uses a process started in advance", async () => {
   setMode("json");
-  await withRelay({}, async (base) => {
+  const { agents, started } = trackStarts();
+  await withRelay({ agents }, async (base) => {
     await chat(base);
-    await pause(400); // the next process starts in the background
-    const sentAt = Date.now();
+    const next = await started(1); // the next process starts in the background
     await chat(base);
-    assert.ok(readRecord().startedAt < sentAt - 200, "the agent was already running before the message was sent");
+    assert.equal(readRecord().pid, next, "the agent was already running before the message was sent");
   });
 });
 
 test("POST /warm starts the agent before the first message", async () => {
   setMode("json");
-  await withRelay({}, async (base) => {
+  const { agents, started } = trackStarts();
+  await withRelay({ agents }, async (base) => {
     assert.equal((await call(base, "/warm", { agent: "fake", model: "m1", toolNames })).status, 200);
-    await pause(400);
-    const sentAt = Date.now();
+    const warmed = await started(0);
     assert.equal((await chat(base)).status, 200);
-    assert.ok(readRecord().startedAt < sentAt - 200);
+    assert.equal(readRecord().pid, warmed, "the agent was already running before the message was sent");
   });
 });
 
