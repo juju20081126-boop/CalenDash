@@ -1,7 +1,7 @@
 # CalenDash: Project Handoff
 
 **Updated:** November 2, 2026
-**Version:** 2.0.1 (published, marked "Latest" in the public releases repo)
+**Version:** 2.1.0 (published on this repo's Releases page, with a copy in CalenDash-releases)
 **Branch:** `master`. The Copilot class tools came in through PR #3 (`copilot-class-tools`).
 **Owner:** Justin (`juju20081126-boop` on GitHub)
 
@@ -33,7 +33,7 @@ browser version (`npm run dev` on port 5173) still exists but is now only for te
 
 | Item | Status |
 |---|---|
-| Latest release | **v2.0.1**, published Oct 18, 2026 in [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases/releases). v2.0.0 was published Oct 16. |
+| Latest release | **v2.1.0**, on this repo's [Releases](https://github.com/juju20081126-boop/CalenDash/releases) page, with a copy in [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases/releases). v2.0.1 (Oct 18, 2026) and v2.0.0 (Oct 16) are only in CalenDash-releases. |
 | Tests | **188/188 pass** (`npm test` on Nov 2, on PR #3 plus PR #6). PR #4 adds one more. |
 | Newest work | **Copilot can now manage classes** (PR #3). New tools `add_class`, `update_class` and `delete_class`, plus batched checking (`checkBatch` / `executeBatch`), so one confirm card can add a class *and* tasks that use it. The system prompt now tells the AI it can guess classes from task and calendar titles. Files: `src/utils/assistantTools.js`, `src/utils/chatEngine.js`, `src/components/ChatBot.jsx`, `tests/assistantTools.test.mjs`, `tests/aiContext.test.mjs`. Proposals were spot-checked in the installed app (Oct 19), and Confirm was clicked with a fake AI in a cloud session (Nov 2, open item 1), but **Confirm was never clicked with real data**. |
 | Open pull requests | #3 class tools and this handoff · #4 fix for the Copilot 502 with Claude Code · #5 Terms of Service and license · #6 installer piped answers and the merged handoff (stacked on #3) |
