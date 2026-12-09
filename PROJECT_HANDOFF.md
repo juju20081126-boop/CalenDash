@@ -37,7 +37,7 @@ browser version (`npm run dev` on port 5173) still exists but is now only for te
 | Tests | **188/188 pass** (`npm test` on Nov 2, on PR #3 plus PR #6). PR #4 adds one more. |
 | Newest work | **Copilot can now manage classes** (PR #3). New tools `add_class`, `update_class` and `delete_class`, plus batched checking (`checkBatch` / `executeBatch`), so one confirm card can add a class *and* tasks that use it. The system prompt now tells the AI it can guess classes from task and calendar titles. Files: `src/utils/assistantTools.js`, `src/utils/chatEngine.js`, `src/components/ChatBot.jsx`, `tests/assistantTools.test.mjs`, `tests/aiContext.test.mjs`. Proposals were spot-checked in the installed app (Oct 19), and Confirm was clicked with a fake AI in a cloud session (Nov 2, open item 1), but **Confirm was never clicked with real data**. |
 | Open pull requests | #3 class tools and this handoff · #4 fix for the Copilot 502 with Claude Code · #5 Terms of Service and license · #6 installer piped answers and the merged handoff (stacked on #3) |
-| Repos | Code: `juju20081126-boop/CalenDash` (**private**). Public: `juju20081126-boop/CalenDash-releases` (installers, update files, download page, Terms). |
+| Repos | Both public. `juju20081126-boop/CalenDash`: the code and, from 2.1.0, the releases. `juju20081126-boop/CalenDash-releases`: the 2.0.x releases, a copy of every newer one (apps installed before 2.1.0 look for updates there), the download page and the Terms. |
 | Download page | https://juju20081126-boop.github.io/CalenDash-releases/ |
 
 ---
@@ -130,7 +130,7 @@ electron-builder 26.17.0, electron-updater · Node's built-in test runner · ESL
 | Google sign-in key, tried in order | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env.local` (from source only), then `google-oauth.json` (project folder, or the app-data folder in the desktop app), then the built-in key |
 | Seed data | `src/data/*.json`: personal and gitignored, compiled into local builds. `*.example.json` files are committed. |
 | Built-in Google key | `electron/google-client.json` (gitignored), written by `release.yml` from repo secrets |
-| GitHub secrets | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RELEASES_TOKEN` (a fine-grained PAT for CalenDash-releases; **it expires**, and releases stop building when it does) |
+| GitHub secrets | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RELEASES_TOKEN` (a fine-grained PAT for CalenDash-releases; **it expires**. Releases still build without it, but the copy to CalenDash-releases and the site sync stop until it's renewed) |
 
 > **Never share a build from `release/`.** `npm run dist` and `update.bat` compile your personal
 > `src/data` into the app. Only distribute builds that GitHub Actions makes.
@@ -157,12 +157,19 @@ npm run dev       # browser version on :5173 (testing only)
 
 1. Bump `version` in `package.json` and commit to `master`.
 2. Run `git tag v<version> && git push origin v<version>`. The tag must match `package.json` exactly.
-3. `release.yml` builds Windows and Mac installers into a **draft** release in CalenDash-releases.
+3. `release.yml` builds Windows and Mac installers into a **draft** release on this repo's Releases page.
 4. Publish the draft. Installed Windows apps offer the update on next launch. On Mac, the banner
    links to the download page, because unsigned Mac apps can't update themselves. Until the draft
    is published, installed apps can't see it ("Couldn't check for updates").
+5. Publishing starts `copy-release.yml`, which copies the release into CalenDash-releases for apps
+   installed before 2.1.0. Check that its run is green. If it failed, fix the cause and run it by
+   hand: **Actions → Copy release → Run workflow**, with the tag. The copy stays a hidden draft
+   until every file is there.
 
-Changes to `site/` or `TERMS_OF_SERVICE.md` on `master` are copied to the public repo by `sync-site.yml`.
+Only publish releases here that `release.yml` built. The app reads `latest.yml` from the newest
+release, so one without it (notes only) would break "Check for updates".
+
+Changes to `site/` or `TERMS_OF_SERVICE.md` on `master` are copied to CalenDash-releases by `sync-site.yml`.
 
 ---
 
@@ -231,6 +238,9 @@ date and is left out.
   CalenDash-releases repo and the code repo became private. 2.0.0 published (PR #1; site sync fix in PR #2).
 - **Oct 18:** 2.0.1: built-in Google key bundled, Windows agent CLI discovery fixed.
 - **Nov 2:** Copilot class tools (PR #3) and fixes in PRs #4 to #6.
+- **Dec 9:** the open pull requests were merged (the Dash chat, class tools, the Terms and license,
+  and fixes). Both repos are public. From 2.1.0, releases are published in the code repo and copied
+  to CalenDash-releases (`docs/superpowers/specs/2026-12-09-releases-in-original-repo-design.md`).
 
 ### Desktop app milestones (Oct 15)
 
