@@ -6,6 +6,7 @@ import { useData } from "../store/useData.js";
 import { Button, Field, Switch, IconButton, EmptyState, Segmented, ConfirmButton, ProgressBar } from "./ui.jsx";
 import { useUpdates } from "../hooks/useUpdates.js";
 import { statusView } from "../utils/updateView.js";
+import { LATEST_RELEASE_URL } from "../utils/version.js";
 import { Reveal, Unfold } from "./Reveal.jsx";
 import CalendarConnectForm from "./CalendarConnectForm.jsx";
 
@@ -203,15 +204,13 @@ function GoogleSection() {
   );
 }
 
-const RELEASES_URL = "https://github.com/juju20081126-boop/CalenDash-releases/releases/latest";
-
 function AboutSection() {
   const updates = useUpdates();
   const desktop = typeof window !== "undefined" ? window.calendashDesktop : null;
   const title = desktop?.version ? `CalenDash ${desktop.version}` : "CalenDash";
 
   if (!updates.supported) {
-    const openReleases = () => (desktop?.openExternal ? desktop.openExternal(RELEASES_URL) : window.open(RELEASES_URL, "_blank", "noopener"));
+    const openReleases = () => (desktop?.openExternal ? desktop.openExternal(LATEST_RELEASE_URL) : window.open(LATEST_RELEASE_URL, "_blank", "noopener"));
     return (
       <Section title="About & updates" desc={title}>
         <div className="data-actions">

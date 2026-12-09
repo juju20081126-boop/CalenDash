@@ -8,32 +8,30 @@ on:
 permissions:
   contents: read
 
-env:
-  RELEASES_REPO: juju20081126-boop/CalenDash-releases
-
 jobs:
   # One draft first: the Windows and Mac builds would otherwise each create their own.
-  # Releases go to the public CalenDash-releases repo so the code here can stay private.
+  # Releases are published in this repo. When a draft is published, copy-release.yml
+  # copies it to the old releases repo for apps installed before 2.1.0.
   draft:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Create the draft release
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The RELEASES_TOKEN secret is missing. It needs Contents read and write on $RELEASES_REPO."
-            exit 1
-          fi
-          if gh release view "$TAG" --repo "$RELEASES_REPO" > /dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "A release for $TAG already exists; the builds will upload into it."
           else
-            gh release create "$TAG" --repo "$RELEASES_REPO" --draft --title "${TAG#v}" --notes ""
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "${TAG#v}" --notes ""
           fi
 
   release:
     needs: draft
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +40,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false # only the upload step gets the token
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -78,5 +78,5 @@ jobs:
 
       - name: Package and upload to draft release
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: npx electron-builder --publish always

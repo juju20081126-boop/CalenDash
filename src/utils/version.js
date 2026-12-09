@@ -4,6 +4,11 @@
 export const TERMS_VERSION = "2026-11-02";
 export const TERMS_KEY = "calendash-terms-accepted";
 
+// Where releases are published. Keep in step with build.publish in package.json.
+const RELEASES_REPO = "juju20081126-boop/CalenDash";
+export const LATEST_RELEASE_URL = `https://github.com/${RELEASES_REPO}/releases/latest`;
+export const LATEST_RELEASE_API = `https://api.github.com/repos/${RELEASES_REPO}/releases/latest`;
+
 /**
  * Returns true if latestTag is strictly newer than currentVersion according to semver.
  */
