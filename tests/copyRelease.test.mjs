@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { copyRelease, main } from "../scripts/copy-release.mjs";
 
 const FROM = "someone/app";
@@ -184,4 +186,12 @@ test("when gh fails it exits 1 and shows gh's own message", async () => {
   });
   assert.equal(await main(["v2.1.0"], TOKENS, deps), 1);
   assert.match(errors.join("\n"), /HTTP 401: Bad credentials/);
+});
+
+// The workflow runs the file with node. If that ever did nothing, the run would still be green.
+test("run with node and no tag, it says how to use it and exits 1", () => {
+  const script = fileURLToPath(new URL("../scripts/copy-release.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Usage: node scripts\/copy-release\.mjs <tag>/);
 });
