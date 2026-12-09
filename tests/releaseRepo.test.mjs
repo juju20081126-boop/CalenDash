@@ -32,6 +32,15 @@ test("no app code keeps its own copy of the old release address", () => {
   assert.deepEqual(offenders, []);
 });
 
+test("the download page offers releases from the repo the build publishes to", () => {
+  const page = read("site/index.html");
+  // The page's script fills the Download buttons from this repo's newest release.
+  assert.equal(page.match(/var REPO = "([^"]+)";/)?.[1], buildRepo);
+  // The links the buttons keep when that lookup fails.
+  const fallbacks = [...page.matchAll(/https:\/\/github\.com\/([\w-]+\/[\w-]+)\/releases/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(fallbacks)], [buildRepo]);
+});
+
 test("release.yml needs nothing from the old releases repo", () => {
   assert.doesNotMatch(read(".github/workflows/release.yml"), /CalenDash-releases|RELEASES_TOKEN/);
 });
