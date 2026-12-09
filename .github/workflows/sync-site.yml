@@ -1,7 +1,7 @@
 name: Sync public site
 
-# The code stays private, so the download page and Terms are served from the
-# public CalenDash-releases repo (GitHub Pages, main branch). This copies them over.
+# The download page and the Terms are served from the CalenDash-releases repo
+# (GitHub Pages, main branch). This copies them over.
 on:
   push:
     branches:

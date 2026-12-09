@@ -1,0 +1,37 @@
+name: Copy release
+
+# Apps installed before 2.1.0 look for updates in CalenDash-releases, so every release
+# published here is copied there. Run it by hand with a tag to retry a copy that failed.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to copy, for example v2.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The copy is a draft until every file is there, so a failure here never reaches users.
+      - name: Copy the release into CalenDash-releases
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          DEST_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: node scripts/copy-release.mjs "$TAG"

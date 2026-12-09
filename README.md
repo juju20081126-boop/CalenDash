@@ -46,9 +46,10 @@ reopens CalenDash. You can also check any time in **Settings → About & updates
 links to the download page instead (unsigned Mac apps can't update themselves).
 
 **Shipping an update (maintainers):** bump `version` in `package.json`, merge into `master`, tag `v<version>`
-and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml` in the public
-[CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases) repo (this code repo stays
-private). Publish the draft and installed apps offer it on their next launch. Full steps are in [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md#shipping-an-update).
+and push the tag; GitHub Actions builds a draft release with the installers and `latest.yml` on this repo's
+[Releases](https://github.com/juju20081126-boop/CalenDash/releases) page. Publish the draft and installed apps
+offer it on their next launch; a copy goes to [CalenDash-releases](https://github.com/juju20081126-boop/CalenDash-releases)
+for apps installed before 2.1.0. Full steps are in [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md#shipping-an-update).
 
 ---
 

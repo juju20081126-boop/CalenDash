@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { LuSparkles, LuX } from "react-icons/lu";
 import { Button, IconButton } from "./ui.jsx";
-import { isNewerVersion } from "../utils/version.js";
+import { isNewerVersion, LATEST_RELEASE_API, LATEST_RELEASE_URL } from "../utils/version.js";
 
-const DEFAULT_LATEST_RELEASE_API = "https://api.github.com/repos/juju20081126-boop/CalenDash-releases/releases/latest";
 const DISMISS_KEY_PREFIX = "calendash-dismissed-update-";
 
 /** Mac (and dev builds): says a new release exists and links to the download page. */
@@ -51,12 +50,12 @@ export default function ReleaseLinkBanner({ overrideVersion, overrideRelease }) 
       };
     }
 
-    let apiUrl = DEFAULT_LATEST_RELEASE_API;
+    let apiUrl = LATEST_RELEASE_API;
     try {
       apiUrl =
         (typeof window !== "undefined" && window.__CALENDASH_RELEASE_API__) ||
         localStorage.getItem("calendash-release-api") ||
-        DEFAULT_LATEST_RELEASE_API;
+        LATEST_RELEASE_API;
     } catch {
       /* ignore */
     }
@@ -97,7 +96,7 @@ export default function ReleaseLinkBanner({ overrideVersion, overrideRelease }) 
   };
 
   const onDownload = () => {
-    const downloadUrl = updateInfo.html_url || "https://github.com/juju20081126-boop/CalenDash-releases/releases/latest";
+    const downloadUrl = updateInfo.html_url || LATEST_RELEASE_URL;
     if (typeof window !== "undefined" && window.calendashDesktop?.openExternal) {
       window.calendashDesktop.openExternal(downloadUrl);
     } else {
