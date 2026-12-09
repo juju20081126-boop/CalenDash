@@ -52,7 +52,7 @@ async function main() {
      There are no central servers, no user accounts, and no data harvesting.
   2. ${c.bold}Third-Party Sync:${c.reset} Calendar feeds (Google, Apple, Outlook) and OAuth
      tokens stay strictly on your local machine.
-  3. ${c.bold}Optional AI Copilot:${c.reset} Uses your own AI (an API key, a local model, or an
+  3. ${c.bold}Optional AI Assistant (Dash):${c.reset} Uses your own AI (an API key, a local model, or an
      AI tool on your computer). No calendar changes are ever made without your explicit
      confirmation.
   4. ${c.bold}License & Liability:${c.reset} Free to use, with all rights reserved, and provided
